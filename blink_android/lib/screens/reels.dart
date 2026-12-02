@@ -1,4 +1,3 @@
-import 'dart:async';
 import '../core/foreground_sync.dart';
 import 'package:flutter/material.dart';
 import '../widgets/blink_heart_flight.dart';
@@ -47,7 +46,6 @@ class _ReelsScreenState extends State<ReelsScreen> with WidgetsBindingObserver, 
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       setState(() => _appActive = true);
-      unawaited(refreshFromServer());
     } else if (state == AppLifecycleState.inactive ||
         state == AppLifecycleState.paused) {
       setState(() => _appActive = false);

@@ -1,3 +1,4 @@
+import '../core/foreground_sync.dart';
 import 'package:flutter/material.dart';
 import '../widgets/ui.dart';
 import '../widgets/blink_motion.dart';
@@ -11,21 +12,25 @@ class FullTaskReviews extends StatefulWidget {
   final String taskId;
   @override State<FullTaskReviews> createState()=>_ReviewState();
 }
-class _ReviewState extends State<FullTaskReviews>{
+class _ReviewState extends State<FullTaskReviews> with ForegroundSync<FullTaskReviews> {
+  int _syncGeneration = 0;
+  @override
+  Future<void> refreshFromServer() async { if (!busy) await _load(); }
   Map<String,dynamic> data={};
   String filter='SUBMITTED',error='',token='';
   bool loading=true,busy=false;
   @override void initState(){super.initState();_load();}
   Future<void> _load()async{
+    final request = ++_syncGeneration;
     try{
       final values=await Future.wait<dynamic>([
         LiveApi.call('GET','/creator-tasks/'+Uri.encodeComponent(widget.taskId)+'/submissions'),
         BlinkAuthApi.getToken(),
       ]);
-      if(mounted)setState((){
+      if(mounted && request == _syncGeneration)setState((){
         data=obj(values[0]);token=(values[1]??'').toString();error='';loading=false;
       });
-    }catch(e){if(mounted)setState((){error=e.toString();loading=false;});}
+    }catch(e){if(mounted && request == _syncGeneration)setState((){error=e.toString();loading=false;});}
   }
   Future<void> _review(Map<String,dynamic> participant,Map<String,dynamic> step,
       String verdict)async{

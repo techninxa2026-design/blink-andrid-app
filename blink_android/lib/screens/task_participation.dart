@@ -1,3 +1,4 @@
+import '../core/foreground_sync.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import '../widgets/ui.dart';
@@ -14,13 +15,17 @@ class FullTaskDetail extends StatefulWidget {
   final String taskId;
   @override State<FullTaskDetail> createState()=>_FullTaskDetailState();
 }
-class _FullTaskDetailState extends State<FullTaskDetail> {
+class _FullTaskDetailState extends State<FullTaskDetail> with ForegroundSync<FullTaskDetail> {
+  int _syncGeneration = 0;
+  @override
+  Future<void> refreshFromServer() async { if (!busy) await _load(); }
   Map<String,dynamic> task={},saved={};
   Set<String> selected={};
   String myId='',error='';
   bool loading=true,busy=false;
   @override void initState(){super.initState();_load();}
   Future<void> _load()async{
+    final request = ++_syncGeneration;
     try{
       final t=obj(await LiveApi.call('GET','/creator-tasks/'+Uri.encodeComponent(widget.taskId)));
       final user=await BlinkAuthApi.cachedUser();
@@ -30,9 +35,9 @@ class _FullTaskDetailState extends State<FullTaskDetail> {
         try{my=obj(await LiveApi.call('GET','/task-participations/'+
           Uri.encodeComponent(widget.taskId)+'/me'));}catch(_){}
       }
-      if(mounted)setState((){task=t;saved=my;myId=userId;error='';loading=false;
+      if(mounted && request == _syncGeneration)setState((){task=t;saved=my;myId=userId;error='';loading=false;
         selected=arr(my['checkedItemIds']).map((e)=>e.toString()).toSet();});
-    }catch(e){if(mounted)setState((){error=e.toString();loading=false;});}
+    }catch(e){if(mounted && request == _syncGeneration)setState((){error=e.toString();loading=false;});}
   }
   Future<void> _check(String id,bool value)async{
     if(busy)return;

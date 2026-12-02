@@ -1,5 +1,4 @@
 import '../core/foreground_sync.dart';
-import 'dart:async';
 import 'package:flutter/material.dart';
 import '../core/blink_auth_api.dart';
 import '../core/live_api.dart';
@@ -16,7 +15,10 @@ class LiveCheckinsScreen extends StatefulWidget {
   State<LiveCheckinsScreen> createState() => _CheckinsState();
 }
 
-class _CheckinsState extends State<LiveCheckinsScreen> {
+class _CheckinsState extends State<LiveCheckinsScreen> with ForegroundSync<LiveCheckinsScreen> {
+  int _syncGeneration = 0;
+  @override
+  Future<void> refreshFromServer() async { if (!busy && !loading) await _load(silent: true); }
   List<dynamic> items = [];
   Map<String, dynamic> mine = {};
   String? error;
@@ -25,20 +27,13 @@ class _CheckinsState extends State<LiveCheckinsScreen> {
   bool busy = false;
   bool initialComposerOpened = false;
   String tab = 'all';
-  Timer? _timer;
 
   @override
   void initState() {
     super.initState();
     _load();
-    _timer = Timer.periodic(const Duration(minutes: 1), (_) => _load(silent: true));
   }
 
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
 
   bool _active(dynamic value) {
     final expires = field(value, 'expiresAt');
@@ -47,6 +42,7 @@ class _CheckinsState extends State<LiveCheckinsScreen> {
   }
 
   Future<void> _load({bool silent = false}) async {
+    final request = ++_syncGeneration;
     if (!silent && mounted) setState(() => loading = true);
     try {
       final result = await Future.wait([
@@ -54,7 +50,7 @@ class _CheckinsState extends State<LiveCheckinsScreen> {
         LiveApi.call('GET', '/checkins/mine'),
         BlinkAuthApi.cachedUser(),
       ]);
-      if (!mounted) return;
+      if (!mounted || request != _syncGeneration) return;
       final own = obj(result[1]);
       final user = obj(result[2]);
       setState(() {
@@ -71,7 +67,7 @@ class _CheckinsState extends State<LiveCheckinsScreen> {
         });
       }
     } catch (e) {
-      if (mounted) setState(() {
+      if (mounted && request == _syncGeneration) setState(() {
         error = e.toString();
         loading = false;
       });

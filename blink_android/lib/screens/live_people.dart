@@ -482,15 +482,20 @@ class _ProfileState extends State<LiveProfileScreen> with ForegroundSync<LivePro
     super.dispose();
   }
 
+  bool _profileSyncing = false;
+
   @override
+
   Future<void> refreshFromServer() async {
-    if (_loading || _loadingMore) return;
-    await _load(silent: true);
+    if (_loading || _loadingMore || _profileSyncing) return;
+    _profileSyncing = true;
+    try { await _load(silent: true); }
+    finally { _profileSyncing = false; }
   }
 
   Future<void> _load({bool silent = false}) async {
     final request = ++_generation;
-    if (mounted && !silent) setState(() { _loading = true; _error = null; });
+    if (mounted && !silent) setState(() { _loading = true; _loadingMore = false; _error = null; });
     final target = silent ? _moments.length : 40;
     try {
       final profile = obj(await LiveApi.call('GET', '/profile/me'));
@@ -529,7 +534,7 @@ class _ProfileState extends State<LiveProfileScreen> with ForegroundSync<LivePro
   }
 
   Future<void> _loadMore() async {
-    if (_loading || _loadingMore || !_hasMore || _profile == null) return;
+    if (_loading || _loadingMore || _profileSyncing || !_hasMore || _profile == null) return;
     final request = _generation;
     final offset = _moments.length;
     setState(() => _loadingMore = true);
