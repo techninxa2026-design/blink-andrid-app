@@ -1,3 +1,4 @@
+import '../core/foreground_sync.dart';
 import 'package:flutter/material.dart';
 import '../widgets/ui.dart';
 import '../widgets/blink_motion.dart';
@@ -8,11 +9,15 @@ class LiveBusinessScreen extends StatefulWidget {
   const LiveBusinessScreen({super.key});
   @override State<LiveBusinessScreen> createState()=>_BusinessState();
 }
-class _BusinessState extends State<LiveBusinessScreen>{
+class _BusinessState extends State<LiveBusinessScreen> with ForegroundSync<LiveBusinessScreen> {
+  int _syncLoadGeneration = 0;
+  @override
+  Future<void> refreshFromServer() => _load();
   Map<String,dynamic> profile={};List<dynamic> matches=[],requests=[],connections=[];
   String query='',type='';int page=1;String? error;bool loading=true;
   @override void initState(){super.initState();_load();}
-  Future<void> _load()async{
+  Future<void> _load() async {
+    final request = ++_syncLoadGeneration;
     try{
       final p=obj(await LiveApi.call('GET','/business-match/me'));
       List<dynamic> found=[],req=[],con=[];
@@ -24,8 +29,8 @@ class _BusinessState extends State<LiveBusinessScreen>{
         ]);
         found=arr(results[0]);req=arr(results[1]);con=arr(results[2]);
       }
-      if(mounted)setState((){profile=p;matches=found;requests=req;connections=con;error=null;loading=false;});
-    }catch(e){if(mounted)setState((){error=e.toString();loading=false;});}
+      if (mounted && request == _syncLoadGeneration)setState((){profile=p;matches=found;requests=req;connections=con;error=null;loading=false;});
+    }catch(e){if (mounted && request == _syncLoadGeneration)setState((){error=e.toString();loading=false;});}
   }
   Future<void> _edit() async {
     const keys = ['name', 'headline', 'industry', 'location',
@@ -271,14 +276,18 @@ class LiveBusinessChat extends StatefulWidget{
   const LiveBusinessChat({super.key,required this.connectionId,required this.name});
   @override State<LiveBusinessChat> createState()=>_BusinessChatState();
 }
-class _BusinessChatState extends State<LiveBusinessChat>{
+class _BusinessChatState extends State<LiveBusinessChat> with ForegroundSync<LiveBusinessChat> {
+  int _syncLoadGeneration = 0;
+  @override
+  Future<void> refreshFromServer() => _load();
   final message=TextEditingController();List<dynamic> items=[];String? error;bool busy=false;
   @override void initState(){super.initState();_load();}
   @override void dispose(){message.dispose();super.dispose();}
-  Future<void> _load()async{try{
+  Future<void> _load() async {
+    final request = ++_syncLoadGeneration;try{
     final r=await LiveApi.call('GET','/business-match/chats/${widget.connectionId}/messages');
-    if(mounted)setState((){items=r is List?r:arr(obj(r)['messages']);error=null;});}
-    catch(e){if(mounted)setState(()=>error=e.toString());}}
+    if (mounted && request == _syncLoadGeneration)setState((){items=r is List?r:arr(obj(r)['messages']);error=null;});}
+    catch(e){if (mounted && request == _syncLoadGeneration)setState(()=>error=e.toString());}}
   Future<void> _send()async{
     if(message.text.trim().isEmpty||busy)return;setState(()=>busy=true);
     try{await LiveApi.call('POST','/business-match/chats/${widget.connectionId}/messages',
@@ -358,13 +367,17 @@ class LiveBusinessMeetings extends StatefulWidget{
   const LiveBusinessMeetings({super.key});
   @override State<LiveBusinessMeetings> createState()=>_MeetingsState();
 }
-class _MeetingsState extends State<LiveBusinessMeetings>{
+class _MeetingsState extends State<LiveBusinessMeetings> with ForegroundSync<LiveBusinessMeetings> {
+  int _syncLoadGeneration = 0;
+  @override
+  Future<void> refreshFromServer() => _load();
   List<dynamic> meetings=[];String? error;
   @override void initState(){super.initState();_load();}
-  Future<void> _load()async{
+  Future<void> _load() async {
+    final request = ++_syncLoadGeneration;
     try{final rows=arr(await LiveApi.call('GET','/business-match/meetings'));
-      if(mounted)setState((){meetings=rows;error=null;});}
-    catch(e){if(mounted)setState(()=>error=e.toString());}}
+      if (mounted && request == _syncLoadGeneration)setState((){meetings=rows;error=null;});}
+    catch(e){if (mounted && request == _syncLoadGeneration)setState(()=>error=e.toString());}}
 
   Future<void> _create()async{
     try{

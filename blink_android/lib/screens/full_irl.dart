@@ -1,3 +1,4 @@
+import '../core/foreground_sync.dart';
 import 'package:flutter/material.dart';
 import '../widgets/ui.dart';
 import '../widgets/blink_motion.dart';
@@ -13,16 +14,20 @@ class FullIrlScreen extends StatefulWidget{
   const FullIrlScreen({super.key});
   @override State<FullIrlScreen> createState()=>_IrlState();
 }
-class _IrlState extends State<FullIrlScreen>{
+class _IrlState extends State<FullIrlScreen> with ForegroundSync<FullIrlScreen> {
+  int _syncLoadGeneration = 0;
+  @override
+  Future<void> refreshFromServer() => _load();
   List<dynamic> plans=[];String error='',myId='',filter='All';
   bool mine=false,loading=true;
   @override void initState(){super.initState();_load();}
-  Future<void> _load()async{
+  Future<void> _load() async {
+    final request = ++_syncLoadGeneration;
     try{
       final user=await BlinkAuthApi.cachedUser();
       final rows=arr(await LiveApi.call('GET','/irl/plans'));
-      if(mounted)setState((){plans=rows;myId=field(user,'id');error='';loading=false;});
-    }catch(e){if(mounted)setState((){error=e.toString();loading=false;});}
+      if (mounted && request == _syncLoadGeneration)setState((){plans=rows;myId=field(user,'id');error='';loading=false;});
+    }catch(e){if (mounted && request == _syncLoadGeneration)setState((){error=e.toString();loading=false;});}
   }
   Future<void> _create() async {
     final title = TextEditingController();

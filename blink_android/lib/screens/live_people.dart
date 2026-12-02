@@ -1,3 +1,4 @@
+import '../core/foreground_sync.dart';
 import 'dart:io';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -458,7 +459,7 @@ class LiveProfileScreen extends StatefulWidget {
   State<LiveProfileScreen> createState() => _ProfileState();
 }
 
-class _ProfileState extends State<LiveProfileScreen> {
+class _ProfileState extends State<LiveProfileScreen> with ForegroundSync<LiveProfileScreen> {
   Map<String, dynamic>? _profile;
   List<BlinkMoment> _moments = <BlinkMoment>[];
   List<BlinkReel> _reels = <BlinkReel>[];
@@ -481,18 +482,32 @@ class _ProfileState extends State<LiveProfileScreen> {
     super.dispose();
   }
 
-  Future<void> _load() async {
+  @override
+  Future<void> refreshFromServer() async {
+    if (_loading || _loadingMore) return;
+    await _load(silent: true);
+  }
+
+  Future<void> _load({bool silent = false}) async {
     final request = ++_generation;
-    if (mounted) setState(() { _loading = true; _error = null; });
+    if (mounted && !silent) setState(() { _loading = true; _error = null; });
+    final target = silent ? _moments.length : 40;
     try {
       final profile = obj(await LiveApi.call('GET', '/profile/me'));
-      final moments = await BlinkHomeApi.moments(mine: true, skip: 0, take: 40);
+      final moments = <BlinkMoment>[];
+      var hasMore = true;
+      do {
+        final page = await BlinkHomeApi.moments(mine: true, skip: moments.length, take: 40);
+        moments.addAll(page);
+        hasMore = page.length == 40;
+      } while (hasMore && moments.length < target);
       if (!mounted || request != _generation) return;
       setState(() {
         _profile = profile;
         _moments = moments.where((m) => m.senderId == field(profile, 'id')).toList();
-        _hasMore = moments.length == 40;
+        _hasMore = hasMore;
         _loading = false;
+        _error = null;
       });
       try {
         final reels = await BlinkHomeApi.myReels();

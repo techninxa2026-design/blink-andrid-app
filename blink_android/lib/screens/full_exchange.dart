@@ -1,3 +1,4 @@
+import '../core/foreground_sync.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../widgets/ui.dart';
@@ -41,7 +42,10 @@ class FullExchangeScreen extends StatefulWidget {
   const FullExchangeScreen({super.key});
   @override State<FullExchangeScreen> createState() => _FullExchangeScreenState();
 }
-class _FullExchangeScreenState extends State<FullExchangeScreen> {
+class _FullExchangeScreenState extends State<FullExchangeScreen> with ForegroundSync<FullExchangeScreen> {
+  int _syncLoadGeneration = 0;
+  @override
+  Future<void> refreshFromServer() => _load(silent: true);
   final search = TextEditingController();
   String kind = '', error = '', userId = '';
   bool mine = false, loading = true;
@@ -50,9 +54,10 @@ class _FullExchangeScreenState extends State<FullExchangeScreen> {
   @override void initState() { super.initState(); _load(); }
   @override void dispose() { search.dispose(); super.dispose(); }
 
-  Future<void> _load({int? next}) async {
+  Future<void> _load({int? next, bool silent = false}) async {
+    final request = ++_syncLoadGeneration;
     if (next != null) page = next;
-    setState(() { loading = true; error = ''; });
+    if (!silent) setState(() { loading = true; error = ''; });
     try {
       final params = <String, String>{'page': '$page'};
       if (search.text.trim().isNotEmpty) params['search'] = search.text.trim();
@@ -61,14 +66,15 @@ class _FullExchangeScreenState extends State<FullExchangeScreen> {
       final response = obj(await LiveApi.call('GET',
           '/Exchange?' + Uri(queryParameters: params).query));
       final user = await BlinkAuthApi.cachedUser();
-      if (!mounted) return;
+      if (!mounted || request != _syncLoadGeneration) return;
       setState(() {
         userId = field(user, 'id');
         posts = arr(response['items']);
+        error = '';
         pages = int.tryParse(field(response, 'pages', '1')) ?? 1;
         loading = false;
       });
-    } catch (e) { if (mounted) setState(() { loading = false; error = e.toString(); }); }
+    } catch (e) { if (mounted && request == _syncLoadGeneration) setState(() { loading = false; error = e.toString(); }); }
   }
 
   Future<void> _openEditor([Map<String, dynamic>? post]) async {
@@ -327,13 +333,17 @@ class FullExchangeDetail extends StatefulWidget {
   final String id;
   @override State<FullExchangeDetail> createState() => _FullExchangeDetailState();
 }
-class _FullExchangeDetailState extends State<FullExchangeDetail> {
+class _FullExchangeDetailState extends State<FullExchangeDetail> with ForegroundSync<FullExchangeDetail> {
+  int _syncLoadGeneration = 0;
+  @override
+  Future<void> refreshFromServer() => _load();
   Map<String, dynamic> post = {};
   List<dynamic> threads = [];
   String myId = '', error = '';
   bool loading = true;
   @override void initState() { super.initState(); _load(); }
   Future<void> _load() async {
+    final request = ++_syncLoadGeneration;
     try {
       final data = obj(await LiveApi.call('GET', '/Exchange/' + Uri.encodeComponent(widget.id)));
       final user = await BlinkAuthApi.cachedUser();
@@ -342,10 +352,10 @@ class _FullExchangeDetailState extends State<FullExchangeDetail> {
       if (field(data, 'authorId') == currentId) {
         rows = arr(await LiveApi.call('GET', '/Exchange/' + Uri.encodeComponent(widget.id) + '/chats'));
       }
-      if (mounted) setState(() {
+      if (mounted && request == _syncLoadGeneration) setState(() {
         post = data; myId = currentId; threads = rows; loading = false; error = '';
       });
-    } catch (e) { if (mounted) setState(() { loading = false; error = e.toString(); }); }
+    } catch (e) { if (mounted && request == _syncLoadGeneration) setState(() { loading = false; error = e.toString(); }); }
   }
   Future<void> _delete() async {
     final yes = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
@@ -505,7 +515,10 @@ class FullExchangeThread extends StatefulWidget {
   final bool owner;
   @override State<FullExchangeThread> createState() => _FullExchangeThreadState();
 }
-class _FullExchangeThreadState extends State<FullExchangeThread> {
+class _FullExchangeThreadState extends State<FullExchangeThread> with ForegroundSync<FullExchangeThread> {
+  int _syncLoadGeneration = 0;
+  @override
+  Future<void> refreshFromServer() => _load();
   final text = TextEditingController();
   List<dynamic> messages = [];
   Map<String, dynamic> offer = {};
@@ -516,17 +529,18 @@ class _FullExchangeThreadState extends State<FullExchangeThread> {
   @override void initState() { super.initState(); _load(); }
   @override void dispose() { text.dispose(); super.dispose(); }
   Future<void> _load() async {
+    final request = ++_syncLoadGeneration;
     try {
       final results = await Future.wait([
         LiveApi.call('GET', base + '/messages'),
         LiveApi.call('GET', base + '/offer'),
       ]);
-      if (mounted) setState(() {
+      if (mounted && request == _syncLoadGeneration) setState(() {
         messages = arr(results[0]);
         offer = obj(results[1]);
         loading = false; error = '';
       });
-    } catch (e) { if (mounted) setState(() { loading = false; error = e.toString(); }); }
+    } catch (e) { if (mounted && request == _syncLoadGeneration) setState(() { loading = false; error = e.toString(); }); }
   }
   Future<void> _send() async {
     if (busy || text.text.trim().isEmpty) return;

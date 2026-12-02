@@ -1,3 +1,4 @@
+import '../core/foreground_sync.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import '../widgets/ui.dart';
@@ -13,18 +14,22 @@ class FullTasksScreen extends StatefulWidget {
   const FullTasksScreen({super.key});
   @override State<FullTasksScreen> createState()=>_TasksState();
 }
-class _TasksState extends State<FullTasksScreen> {
+class _TasksState extends State<FullTasksScreen> with ForegroundSync<FullTasksScreen> {
+  int _syncLoadGeneration = 0;
+  @override
+  Future<void> refreshFromServer() => _load(silent: true);
   final query=TextEditingController();List<dynamic> tasks=[];String error='';bool loading=true;int page=1;
   @override void initState(){super.initState();_load();}
   @override void dispose(){query.dispose();super.dispose();}
-  Future<void> _load()async{
-    setState((){loading=true;error='';});
+  Future<void> _load({bool silent = false}) async {
+    final request = ++_syncLoadGeneration;
+    if (!silent) setState((){loading=true;error='';});
     try{
       final params=<String,String>{'page':'$page'};
       if(query.text.trim().isNotEmpty)params['q']=query.text.trim();
       final rows=arr(await LiveApi.call('GET','/creator-tasks?'+Uri(queryParameters:params).query));
-      if(mounted)setState((){tasks=rows;loading=false;});
-    }catch(e){if(mounted)setState((){error=e.toString();loading=false;});}
+      if (mounted && request == _syncLoadGeneration)setState((){tasks=rows;error='';loading=false;});
+    }catch(e){if (mounted && request == _syncLoadGeneration)setState((){error=e.toString();loading=false;});}
   }
   @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const BlinkBrandedTitle('Blink Tasks'),
     actions:[IconButton(icon:const Icon(Icons.dashboard_outlined),tooltip:'Creator Studio',
@@ -89,13 +94,17 @@ class FullCreatorDashboard extends StatefulWidget{
   const FullCreatorDashboard({super.key});
   @override State<FullCreatorDashboard> createState()=>_CreatorState();
 }
-class _CreatorState extends State<FullCreatorDashboard>{
+class _CreatorState extends State<FullCreatorDashboard> with ForegroundSync<FullCreatorDashboard> {
+  int _syncLoadGeneration = 0;
+  @override
+  Future<void> refreshFromServer() => _load();
   List<dynamic> tasks=[];String error='';bool loading=true;
   @override void initState(){super.initState();_load();}
-  Future<void> _load()async{
+  Future<void> _load() async {
+    final request = ++_syncLoadGeneration;
     try{final rows=arr(await LiveApi.call('GET','/creator-tasks/mine'));
-      if(mounted)setState((){tasks=rows;error='';loading=false;});}
-    catch(e){if(mounted)setState((){error=e.toString();loading=false;});}
+      if (mounted && request == _syncLoadGeneration)setState((){tasks=rows;error='';loading=false;});}
+    catch(e){if (mounted && request == _syncLoadGeneration)setState((){error=e.toString();loading=false;});}
   }
   Future<void> _edit([Map<String,dynamic>? task])async{
     final changed=await Navigator.push<bool>(context,

@@ -1,3 +1,4 @@
+import '../core/foreground_sync.dart';
 import 'package:flutter/material.dart';
 
 import '../core/blink_auth_api.dart';
@@ -14,7 +15,10 @@ class WalletScreen extends StatefulWidget {
   @override
   State<WalletScreen> createState() => _WalletState();
 }
-class _WalletState extends State<WalletScreen> {
+class _WalletState extends State<WalletScreen> with ForegroundSync<WalletScreen> {
+  int _syncLoadGeneration = 0;
+  @override
+  Future<void> refreshFromServer() => _load();
   String? balance;
   String? error;
   bool loading = true;
@@ -23,6 +27,7 @@ class _WalletState extends State<WalletScreen> {
   @override
   void initState() { super.initState(); _load(); }
   Future<void> _load() async {
+    final request = ++_syncLoadGeneration;
     try {
       final profile = obj(await LiveApi.call('GET', '/profile/me'));
       // Older servers may not yet have the authenticated reward-history
@@ -36,7 +41,7 @@ class _WalletState extends State<WalletScreen> {
       } catch (exception) {
         debugPrint('Blink BP reward activity unavailable: $exception');
       }
-      if (!mounted) return;
+      if (!mounted || request != _syncLoadGeneration) return;
       setState(() {
         balance = profile['blinkPoints']?.toString();
         history = received;
@@ -45,7 +50,7 @@ class _WalletState extends State<WalletScreen> {
         loading = false;
       });
     } catch (e) {
-      if (mounted) setState(() { error = '$e'; loading = false; });
+      if (mounted && request == _syncLoadGeneration) setState(() { error = '$e'; loading = false; });
     }
   }
   @override
@@ -270,7 +275,10 @@ class NotificationsScreen extends StatefulWidget {
   State<NotificationsScreen> createState() => _NotificationsState();
 }
 
-class _NotificationsState extends State<NotificationsScreen> {
+class _NotificationsState extends State<NotificationsScreen> with ForegroundSync<NotificationsScreen> {
+  int _syncLoadGeneration = 0;
+  @override
+  Future<void> refreshFromServer() => _load();
   List<Map<String, dynamic>> items = [];
   bool loading = true;
   String? error;
@@ -289,6 +297,7 @@ class _NotificationsState extends State<NotificationsScreen> {
   }
 
   Future<void> _load() async {
+    final request = ++_syncLoadGeneration;
     final result = await Future.wait<dynamic>([
       _safeGet('/friends/requests/incoming'),
       _safeGet('/inbox'),
@@ -297,7 +306,7 @@ class _NotificationsState extends State<NotificationsScreen> {
       _safeGet('/hearts/incoming'),
       _safeGet('/irl/invitations'),
     ]);
-    if (!mounted) return;
+    if (!mounted || request != _syncLoadGeneration) return;
     final unavailable = result.where((x) => x == null).length;
     if (unavailable == result.length) {
       setState(() {

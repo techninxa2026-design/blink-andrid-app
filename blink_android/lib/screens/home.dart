@@ -1,3 +1,4 @@
+import '../core/foreground_sync.dart';
 
 import 'dart:async';
 
@@ -187,7 +188,7 @@ class _BlinkMomentsFeed extends StatefulWidget {
 }
 
 class _BlinkMomentsFeedState extends State<_BlinkMomentsFeed>
-    with WidgetsBindingObserver {
+    with WidgetsBindingObserver, ForegroundSync<_BlinkMomentsFeed> {
   final ScrollController _scroll = ScrollController();
 
   final Set<String> _seenIds = <String>{};
@@ -405,6 +406,50 @@ class _BlinkMomentsFeedState extends State<_BlinkMomentsFeed>
   // REFRESH FEED
   // ==========================================================
 
+  bool _syncing = false;
+
+  @override
+  Future<void> refreshFromServer() async {
+    if (_loading || _loadingMore || _syncing || _viewerId.isEmpty) return;
+    _syncing = true;
+    final request = _requestVersion;
+    final mine = _mine;
+    final target = _offset;
+    try {
+      final items = <BlinkMoment>[];
+      var seen = <String>{};
+      var offset = 0;
+      var count = 0;
+      var hasMore = true;
+      // Re-read the loaded window, not just merge new rows. Missing records
+      // are deletions (or no longer visible), so they must disappear.
+      do {
+        final batch = await _fetchBatch(
+          mine: mine, viewerId: _viewerId, startOffset: offset,
+          existingIds: seen,
+        );
+        items.addAll(batch.items);
+        seen = batch.seenIds;
+        count += batch.serverCount;
+        if (batch.nextOffset == offset) { hasMore = false; break; }
+        offset = batch.nextOffset;
+        hasMore = batch.hasMore;
+      } while (hasMore && offset < target);
+      if (!mounted || request != _requestVersion || mine != _mine) return;
+      setState(() {
+        _items = items;
+        _seenIds..clear()..addAll(seen);
+        _offset = offset;
+        _serverCount = count;
+        _hasMore = hasMore;
+        _error = null;
+      });
+      if (widget.showCheckins) unawaited(_loadCheckins(request));
+    } finally {
+      _syncing = false;
+    }
+  }
+
   Future<void> _refresh() async {
     final request = ++_requestVersion;
     final mine = _mine;
@@ -510,6 +555,7 @@ class _BlinkMomentsFeedState extends State<_BlinkMomentsFeed>
     if (!mounted ||
         _loading ||
         _loadingMore ||
+        _syncing ||
         !_hasMore ||
         _viewerId.isEmpty) {
       return;

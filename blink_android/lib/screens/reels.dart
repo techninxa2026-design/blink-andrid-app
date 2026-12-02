@@ -1,3 +1,5 @@
+import 'dart:async';
+import '../core/foreground_sync.dart';
 import 'package:flutter/material.dart';
 import '../widgets/blink_heart_flight.dart';
 import '../widgets/blink_reaction_dock.dart';
@@ -22,7 +24,7 @@ class ReelsScreen extends StatefulWidget {
   State<ReelsScreen> createState() => _ReelsScreenState();
 }
 
-class _ReelsScreenState extends State<ReelsScreen> with WidgetsBindingObserver {
+class _ReelsScreenState extends State<ReelsScreen> with WidgetsBindingObserver, ForegroundSync<ReelsScreen> {
   final PageController _controller = PageController();
   List<BlinkReel> _reels = [];
   String _myId = '';
@@ -45,6 +47,7 @@ class _ReelsScreenState extends State<ReelsScreen> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       setState(() => _appActive = true);
+      unawaited(refreshFromServer());
     } else if (state == AppLifecycleState.inactive ||
         state == AppLifecycleState.paused) {
       setState(() => _appActive = false);
@@ -59,11 +62,54 @@ class _ReelsScreenState extends State<ReelsScreen> with WidgetsBindingObserver {
     super.dispose();
   }
 
+  bool _syncing = false;
+
+  @override
+  Future<void> refreshFromServer() async {
+    if (_loading || _loadingNext || _syncing || !_appActive || _myId.isEmpty) return;
+    _syncing = true;
+    final request = _generation;
+    final target = _reels.length;
+    try {
+      final rows = <BlinkReel>[];
+      final seen = <String>{};
+      int? next = 0;
+      do {
+        final page = await BlinkHomeApi.reels(skip: next!);
+        rows.addAll(page.items.where((r) => seen.add(r.id)));
+        final previous = next;
+        next = page.nextOffset;
+        if (next == previous) { next = null; break; }
+      } while (next != null && rows.length < target);
+      if (!mounted || request != _generation) return;
+      final previousIndex = _currentIndex;
+      final currentId = previousIndex < _reels.length ? _reels[previousIndex].id : '';
+      final matching = rows.indexWhere((r) => r.id == currentId);
+      final index = matching >= 0 ? matching :
+        (rows.isEmpty ? 0 : previousIndex.clamp(0, rows.length - 1).toInt());
+      setState(() {
+        _reels = rows;
+        _nextOffset = next;
+        _currentIndex = index;
+        _error = null;
+      });
+      if (previousIndex != index) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && request == _generation && _controller.hasClients &&
+              _reels.isNotEmpty) _controller.jumpToPage(index);
+        });
+      }
+    } finally {
+      _syncing = false;
+    }
+  }
+
   Future<void> _refresh() async {
     final requestId = ++_generation;
     if (!mounted) return;
     setState(() {
       _loading = true;
+      _loadingNext = false;
       _error = null;
       _nextOffset = null;
     });
@@ -94,7 +140,7 @@ class _ReelsScreenState extends State<ReelsScreen> with WidgetsBindingObserver {
 
   Future<void> _loadNext() async {
     final skip = _nextOffset;
-    if (skip == null || _loading || _loadingNext) return;
+    if (skip == null || _loading || _loadingNext || _syncing) return;
     final requestId = _generation;
     setState(() => _loadingNext = true);
     try {
@@ -305,6 +351,14 @@ class _ReelFullScreenState extends State<ReelFullScreen>
   @override
   void didUpdateWidget(covariant ReelFullScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!_busy && (oldWidget.reel.myReaction != widget.reel.myReaction ||
+        oldWidget.reel.reactionCount != widget.reel.reactionCount)) {
+      _reaction = widget.reel.myReaction;
+      _reactionCount = widget.reel.reactionCount;
+    }
+    if (oldWidget.reel.commentCount != widget.reel.commentCount) {
+      _commentCount = widget.reel.commentCount;
+    }
     if (oldWidget.active != widget.active) {
       if (widget.active) {
         _recordView();

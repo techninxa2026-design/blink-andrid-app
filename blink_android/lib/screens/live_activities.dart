@@ -1,3 +1,4 @@
+import '../core/foreground_sync.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../core/blink_auth_api.dart';
@@ -471,12 +472,16 @@ class LiveSecretsScreen extends StatefulWidget{
   const LiveSecretsScreen({super.key});
   @override State<LiveSecretsScreen> createState()=>_SecretsState();
 }
-class _SecretsState extends State<LiveSecretsScreen>{
+class _SecretsState extends State<LiveSecretsScreen> with ForegroundSync<LiveSecretsScreen> {
+  int _syncLoadGeneration = 0;
+  @override
+  Future<void> refreshFromServer() => _load();
   List<dynamic> secrets=[];String? error;bool loading=true;
   int? points; int? reward;
   String filter='all';
   @override void initState(){super.initState();_load();}
-  Future<void> _load()async{
+  Future<void> _load() async {
+    final request = ++_syncLoadGeneration;
     try{
       final results=await Future.wait<dynamic>([
         LiveApi.call('GET','/secrets'),
@@ -484,13 +489,13 @@ class _SecretsState extends State<LiveSecretsScreen>{
       ]);
       final rows=arr(results[0]);
       final balance=obj(results[1]);
-      if(mounted)setState((){
+      if (mounted && request == _syncLoadGeneration)setState((){
         secrets=rows;
         points=(balance['points'] as num?)?.toInt();
         reward=(balance['correctGuessReward'] as num?)?.toInt();
         error=null;loading=false;
       });
-    }catch(e){if(mounted)setState((){error=e.toString();loading=false;});}
+    }catch(e){if (mounted && request == _syncLoadGeneration)setState((){error=e.toString();loading=false;});}
   }
   Future<void> _create([Map<String,dynamic>? existing])async{
     final edit=existing!=null;
@@ -691,13 +696,17 @@ class LiveHeartsScreen extends StatefulWidget{
   const LiveHeartsScreen({super.key});
   @override State<LiveHeartsScreen> createState()=>_HeartsState();
 }
-class _HeartsState extends State<LiveHeartsScreen>{
+class _HeartsState extends State<LiveHeartsScreen> with ForegroundSync<LiveHeartsScreen> {
+  int _syncLoadGeneration = 0;
+  @override
+  Future<void> refreshFromServer() => _load();
   List<dynamic> incoming=[],sent=[];String? error;bool loading=true;
   @override void initState(){super.initState();_load();}
-  Future<void> _load()async{
+  Future<void> _load() async {
+    final request = ++_syncLoadGeneration;
     try{final results=await Future.wait([LiveApi.call('GET','/hearts/incoming'),LiveApi.call('GET','/hearts/sent')]);
-      if(mounted)setState((){incoming=arr(results[0]);sent=arr(results[1]);error=null;loading=false;});}
-    catch(e){if(mounted)setState((){error=e.toString();loading=false;});}
+      if (mounted && request == _syncLoadGeneration)setState((){incoming=arr(results[0]);sent=arr(results[1]);error=null;loading=false;});}
+    catch(e){if (mounted && request == _syncLoadGeneration)setState((){error=e.toString();loading=false;});}
   }
   Future<void> _send()async{
     final search=TextEditingController();final message=TextEditingController();
@@ -786,14 +795,18 @@ class LiveHeartThreadScreen extends StatefulWidget{
   const LiveHeartThreadScreen({super.key,required this.id});
   @override State<LiveHeartThreadScreen> createState()=>_HeartThreadState();
 }
-class _HeartThreadState extends State<LiveHeartThreadScreen>{
+class _HeartThreadState extends State<LiveHeartThreadScreen> with ForegroundSync<LiveHeartThreadScreen> {
+  int _syncLoadGeneration = 0;
+  @override
+  Future<void> refreshFromServer() => _load();
   final message=TextEditingController();Map<String,dynamic> data={};String? error;
   @override void initState(){super.initState();_load();}
   @override void dispose(){message.dispose();super.dispose();}
-  Future<void> _load()async{
+  Future<void> _load() async {
+    final request = ++_syncLoadGeneration;
     try{final r=obj(await LiveApi.call('GET','/hearts/${Uri.encodeComponent(widget.id)}'));
-      if(mounted)setState((){data=r;error=null;});}
-    catch(e){if(mounted)setState(()=>error=e.toString());}
+      if (mounted && request == _syncLoadGeneration)setState((){data=r;error=null;});}
+    catch(e){if (mounted && request == _syncLoadGeneration)setState(()=>error=e.toString());}
   }
   Future<void> _action(String suffix,[Map<String,dynamic>? body])async{
     try{await LiveApi.call('POST','/hearts/${widget.id}/$suffix',body);await _load();}
@@ -998,13 +1011,17 @@ class LiveIrlChatScreen extends StatefulWidget{
   const LiveIrlChatScreen({super.key,required this.planId,required this.title});
   @override State<LiveIrlChatScreen> createState()=>_IrlChatState();
 }
-class _IrlChatState extends State<LiveIrlChatScreen>{
+class _IrlChatState extends State<LiveIrlChatScreen> with ForegroundSync<LiveIrlChatScreen> {
+  int _syncLoadGeneration = 0;
+  @override
+  Future<void> refreshFromServer() => _load();
   final text=TextEditingController();List<dynamic> messages=[];String? error;
   @override void initState(){super.initState();_load();}
   @override void dispose(){text.dispose();super.dispose();}
-  Future<void> _load()async{try{final data=obj(await LiveApi.call('GET','/irl/plans/${widget.planId}/messages'));
-      if(mounted)setState((){messages=arr(data['messages']);error=null;});}
-    catch(e){if(mounted)setState(()=>error=e.toString());}}
+  Future<void> _load() async {
+    final request = ++_syncLoadGeneration;try{final data=obj(await LiveApi.call('GET','/irl/plans/${widget.planId}/messages'));
+      if (mounted && request == _syncLoadGeneration)setState((){messages=arr(data['messages']);error=null;});}
+    catch(e){if (mounted && request == _syncLoadGeneration)setState(()=>error=e.toString());}}
   Future<void> _send()async{
     try{await LiveApi.call('POST','/irl/plans/${widget.planId}/messages',{'text':text.text.trim()});
       text.clear();await _load();
