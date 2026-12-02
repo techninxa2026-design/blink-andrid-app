@@ -65,3 +65,13 @@ Added native-format regressions for audio and video to the existing Dart policy 
 Run `flutter test test/blink_call_audio_policy_test.dart` and `flutter build apk --release` from blink_android. Fully restart the app after installing; native factory options are set once per process.
 
 Test separate rooms/devices: web→Android, Android→web, Android→Android; video speakerphone at normal and high volume; both parties speaking simultaneously; mute/unmute; camera off/on; speaker/earpiece; wired/Bluetooth; hang up and call again; voice-call regression. Confirm the far end no longer hears delayed self-audio. Actual echo cancellation still needs physical-device verification; source inspection alone cannot certify the acoustic result.
+
+
+## Password recovery parity implementation — 2 December 2026
+
+The November 8 snapshot's missing Forgot Password flow is addressed on the recovery feature branch:
+- Web: account recovery form with email, eight-digit code, and password confirmation.
+- Android: /forgot screen connects to the same NestJS recovery endpoints with mobile-friendly input.
+- API: POST /auth/password/request and POST /auth/password/reset, hashed single-use 15-minute codes, five attempts, per-account throttling and JWT session revocation.
+
+Production activation requires a verified transactional email sender, RESEND_API_KEY and BLINK_RESET_FROM_EMAIL in the **NestJS server environment** plus a Prisma schema sync. The old snapshot's classifications remain historical; other features were not device-certified by this addition. Cross-platform delivery and physical-device tests remain required.

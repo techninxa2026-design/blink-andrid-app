@@ -33,7 +33,7 @@ class BlinkAuthApi {
   // Override for a physical phone using --dart-define.
   static const String _url = String.fromEnvironment(
     'BLINK_API_URL',
-    defaultValue: 'http://127.0.0.1:3000',
+    defaultValue: 'http://10.0.2.2:3000',
   );
 
   static String get baseUrl =>
@@ -264,6 +264,31 @@ class BlinkAuthApi {
     }
 
     return user;
+  }
+
+  // Shared NestJS password recovery: no authenticated session is required.
+  static Future<void> requestPasswordRecovery({required String email}) async {
+    await _request(
+      'POST',
+      '/auth/password/request',
+      data: {'email': email.trim().toLowerCase()},
+    );
+  }
+
+  static Future<void> resetPassword({
+    required String email,
+    required String code,
+    required String newPassword,
+  }) async {
+    await _request(
+      'POST',
+      '/auth/password/reset',
+      data: {
+        'email': email.trim().toLowerCase(),
+        'code': code.trim(),
+        'newPassword': newPassword,
+      },
+    );
   }
 
   // -------------------------------------------------
