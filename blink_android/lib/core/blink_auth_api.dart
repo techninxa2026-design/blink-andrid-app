@@ -33,7 +33,7 @@ class BlinkAuthApi {
   // Override for a physical phone using --dart-define.
   static const String _url = String.fromEnvironment(
     'BLINK_API_URL',
-    defaultValue: 'http://127.0.0.1:3000',
+    defaultValue: 'http://10.0.2.2:3000',
   );
 
   static String get baseUrl =>
