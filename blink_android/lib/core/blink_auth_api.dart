@@ -266,6 +266,31 @@ class BlinkAuthApi {
     return user;
   }
 
+  // Shared NestJS password recovery: no authenticated session is required.
+  static Future<void> requestPasswordRecovery({required String email}) async {
+    await _request(
+      'POST',
+      '/auth/password/request',
+      data: {'email': email.trim().toLowerCase()},
+    );
+  }
+
+  static Future<void> resetPassword({
+    required String email,
+    required String code,
+    required String newPassword,
+  }) async {
+    await _request(
+      'POST',
+      '/auth/password/reset',
+      data: {
+        'email': email.trim().toLowerCase(),
+        'code': code.trim(),
+        'newPassword': newPassword,
+      },
+    );
+  }
+
   // -------------------------------------------------
   // REAL SESSION VALIDATION
   // GET /profile/me

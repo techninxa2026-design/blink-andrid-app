@@ -2002,106 +2002,171 @@ class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
 
   @override
-  State<ForgotPasswordScreen> createState() =>
-      _ForgotPasswordScreenState();
+  State<ForgotPasswordScreen> createState() => _ForgotPasswordScreenState();
 }
 
-class _ForgotPasswordScreenState
-    extends State<ForgotPasswordScreen> {
+class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
+  final _codeController = TextEditingController();
+  final _passwordController = TextEditingController();
+  final _confirmController = TextEditingController();
+  bool _codeSent = false;
+  bool _complete = false;
+  bool _busy = false;
+  String? _error;
 
   @override
   void dispose() {
     _emailController.dispose();
+    _codeController.dispose();
+    _passwordController.dispose();
+    _confirmController.dispose();
     super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_busy || _complete || !(_formKey.currentState?.validate() ?? false)) return;
+    FocusScope.of(context).unfocus();
+    setState(() { _busy = true; _error = null; });
+    try {
+      if (!_codeSent) {
+        await BlinkAuthApi.requestPasswordRecovery(email: _emailController.text);
+        if (!mounted) return;
+        setState(() => _codeSent = true);
+      } else {
+        if (_passwordController.text != _confirmController.text) {
+          throw const BlinkAuthException('New passwords do not match.');
+        }
+        await BlinkAuthApi.resetPassword(
+          email: _emailController.text,
+          code: _codeController.text,
+          newPassword: _passwordController.text,
+        );
+        if (!mounted) return;
+        setState(() => _complete = true);
+      }
+    } on BlinkAuthException catch (error) {
+      if (!mounted) return;
+      setState(() => _error = error.message);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _error = 'Unable to contact Blink. Please try again.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return _AuthLayout(
-      title: 'Reset password',
-      subtitle:
-      "We'll help you get back to your people.",
+      title: 'Account recovery',
+      subtitle: 'Back to your people. Safely.',
       child: Form(
         key: _formKey,
         child: Column(
           children: [
             Container(
-              width: 108,
-              height: 108,
+              width: 80, height: 80,
               decoration: BoxDecoration(
                 color: const Color(0xFFFFEADB),
-                borderRadius: BorderRadius.circular(29),
+                borderRadius: BorderRadius.circular(24),
               ),
-              child: const Icon(
-                Icons.mark_email_read_outlined,
-                color: _orange,
-                size: 56,
-              ),
+              child: const Icon(Icons.mark_email_read_outlined, color: _orange, size: 43),
             ),
-            const SizedBox(height: 21),
-            const Text(
-              'Forgot your password?',
+            const SizedBox(height: 18),
+            Text(
+              _complete ? 'Password changed' : 'Reset your password',
               textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w900,
-              ),
+              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
             ),
             const SizedBox(height: 10),
-            const Text(
-              'Enter your registered email to request '
-                  'a password reset link.',
+            Text(
+              _complete
+                ? 'Your Blink password is updated. Sign in again with your new password.'
+                : _codeSent
+                  ? 'If your email is registered, an 8-digit code is on its way. It expires in 15 minutes.'
+                  : 'Enter your registered email to receive an 8-digit recovery code.',
               textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 12,
-                height: 1.5,
-                color: BlinkColors.muted,
+              style: const TextStyle(fontSize: 13, height: 1.5, color: BlinkColors.muted),
+            ),
+            const SizedBox(height: 24),
+            if (!_complete) ...[
+              _AuthInput(
+                controller: _emailController,
+                label: 'Email address',
+                hint: 'you@example.com',
+                icon: Icons.mail_outline_rounded,
+                keyboardType: TextInputType.emailAddress,
+                validator: _email,
               ),
-            ),
-            const SizedBox(height: 27),
-            _AuthInput(
-              controller: _emailController,
-              label: 'Email address',
-              hint: 'you@example.com',
-              icon: Icons.mail_outline_rounded,
-              keyboardType:
-              TextInputType.emailAddress,
-              validator: _email,
-            ),
-            const SizedBox(height: 8),
-            _OrangeButton(
-              title: 'Send Reset Link',
-              icon: Icons.arrow_forward_rounded,
-              onPressed: () {
-                if (!_formKey.currentState!.validate()) {
-                  return;
-                }
-
-                demoToast(
-                  context,
-                  'Connect Blink password reset API to send the link.',
-                );
-              },
-            ),
-            const SizedBox(height: 17),
-            TextButton.icon(
-              onPressed: () {
-                Navigator.of(context).canPop()
-                    ? Navigator.pop(context)
-                    : go(context, '/login', replace: true);
-              },
-              icon: const Icon(
-                Icons.arrow_back_rounded,
-                size: 17,
-              ),
-              label: const Text(
-                'Back to Sign In',
-                style: TextStyle(
-                  fontWeight: FontWeight.w800,
+              if (_codeSent) ...[
+                _AuthInput(
+                  controller: _codeController,
+                  label: '8-digit recovery code',
+                  hint: '00000000',
+                  icon: Icons.pin_outlined,
+                  keyboardType: TextInputType.number,
+                  validator: (value) =>
+                    RegExp(r'^[0-9]{8}$').hasMatch(value?.trim() ?? '')
+                      ? null : 'Enter the 8-digit code from your email.',
+                ),
+                _AuthInput(
+                  controller: _passwordController,
+                  label: 'New password',
+                  hint: 'At least 8 characters',
+                  icon: Icons.lock_outline_rounded,
+                  obscure: true,
+                  validator: (value) =>
+                    value != null && value.length >= 8 && value.length <= 72
+                      ? null : 'Use between 8 and 72 characters.',
+                ),
+                _AuthInput(
+                  controller: _confirmController,
+                  label: 'Confirm new password',
+                  hint: 'Repeat your new password',
+                  icon: Icons.verified_user_outlined,
+                  obscure: true,
+                  validator: (value) =>
+                    value == _passwordController.text ? null : 'Passwords must match.',
+                ),
+              ],
+              if (_error != null) ...[
+                Text(_error!, style: const TextStyle(color: Color(0xFFB42318))),
+                const SizedBox(height: 14),
+              ],
+              SizedBox(
+                width: double.infinity, height: 54,
+                child: FilledButton(
+                  onPressed: _busy ? null : _submit,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: _orange,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(17)),
+                  ),
+                  child: Text(_busy ? 'Please wait…' :
+                    _codeSent ? 'Set new password' : 'Email recovery code',
+                    style: const TextStyle(fontWeight: FontWeight.w800)),
                 ),
               ),
+              if (_codeSent) TextButton(
+                onPressed: _busy ? null : () => setState(() {
+                  _codeSent = false;
+                  _error = null;
+                  _codeController.clear();
+                }),
+                child: const Text('Request another code'),
+              ),
+            ] else _OrangeButton(
+              title: 'Sign in again',
+              icon: Icons.arrow_forward_rounded,
+              onPressed: () => go(context, '/login', replace: true),
+            ),
+            const SizedBox(height: 15),
+            TextButton.icon(
+              onPressed: () => go(context, '/login', replace: true),
+              icon: const Icon(Icons.arrow_back_rounded, size: 17),
+              label: const Text('Back to sign in',
+                style: TextStyle(fontWeight: FontWeight.w800)),
             ),
           ],
         ),
