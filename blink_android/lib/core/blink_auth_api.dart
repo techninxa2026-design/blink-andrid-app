@@ -29,11 +29,10 @@ class _ApiResult {
 class BlinkAuthApi {
   BlinkAuthApi._();
 
-  // Standard Android emulator default.
-  // Override for a physical phone using --dart-define.
+  // Production HTTPS by default; developers may override with --dart-define.
   static const String _url = String.fromEnvironment(
     'BLINK_API_URL',
-    defaultValue: 'http://127.0.0.1:3000',
+    defaultValue: 'https://api.techninxa.com',
   );
 
   static String get baseUrl =>
@@ -314,6 +313,25 @@ class BlinkAuthApi {
       // Let the route guard display a retry screen.
       rethrow;
     }
+  }
+
+  static Future<void> requestPasswordRecovery(String email) async {
+    await _request('POST', '/auth/password/request', data: {
+      'email': email.trim().toLowerCase(),
+    });
+  }
+
+  static Future<void> resetPassword({
+    required String email,
+    required String code,
+    required String newPassword,
+  }) async {
+    await _request('POST', '/auth/password/reset', data: {
+      'email': email.trim().toLowerCase(),
+      'code': code.trim(),
+      'newPassword': newPassword,
+    });
+    await logout();
   }
 
   static Future<String?> getToken() async {

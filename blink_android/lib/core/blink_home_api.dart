@@ -182,6 +182,7 @@ class BlinkHomeApi {
       final headers = <String, String>{
         'Authorization': 'Bearer $token',
         'Accept': 'application/json',
+        if (method == 'GET') 'Cache-Control': 'no-cache',
         if (data != null) 'Content-Type': 'application/json',
       };
       final http.Response response;

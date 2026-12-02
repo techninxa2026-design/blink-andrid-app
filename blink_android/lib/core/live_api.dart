@@ -22,6 +22,7 @@ class LiveApi {
     final headers = <String, String>{
       'Authorization': 'Bearer $token',
       'Accept': 'application/json',
+      if (method.toUpperCase() == 'GET') 'Cache-Control': 'no-cache',
       'Content-Type': 'application/json',
     };
     try {
