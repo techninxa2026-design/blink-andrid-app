@@ -341,6 +341,8 @@ ThemeData blinkDarkTheme() {
         foregroundColor: const Color(0xFF201009),
         minimumSize: const Size(0, 52),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)))),
+    textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: palette.primary)),
+    outlinedButtonTheme: OutlinedButtonThemeData(style: OutlinedButton.styleFrom(foregroundColor: palette.primary, side: const BorderSide(color: outline))),
     snackBarTheme: SnackBarThemeData(
       backgroundColor: raised,
       behavior: SnackBarBehavior.floating,

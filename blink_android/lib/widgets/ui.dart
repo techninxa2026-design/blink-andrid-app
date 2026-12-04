@@ -990,7 +990,7 @@ class BlinkInfoPill extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
     decoration: BoxDecoration(
-      color: highlight ? BlinkColors.orangeSoft
+      color: highlight ? blinkTint(context)
         : Theme.of(context).colorScheme.surface,
       border: Border.all(
         color: highlight ? const Color(0xFFFFC7A7)
@@ -1013,8 +1013,7 @@ class BlinkInfoPill extends StatelessWidget {
           style: TextStyle(
             fontSize: 11,
             fontWeight: FontWeight.w800,
-            color: highlight ? BlinkColors.ink
-              : Theme.of(context).colorScheme.onSurface,
+            color: Theme.of(context).colorScheme.onSurface,
           ),
         ),
       ),

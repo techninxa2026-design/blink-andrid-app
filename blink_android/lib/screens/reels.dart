@@ -776,7 +776,7 @@ class _LiveReelCommentsState extends State<_LiveReelComments> with ForegroundSyn
               padding: const EdgeInsets.fromLTRB(12, 10, 12, 11),
               decoration: BoxDecoration(
                 color: indent > 0
-                  ? const Color(0xFFFFF0E8) : Colors.white,
+                  ? blinkTint(context) : Theme.of(context).colorScheme.surfaceContainerHighest,
                 borderRadius: const BorderRadius.only(
                   topLeft: Radius.circular(5),
                   topRight: Radius.circular(16),
@@ -787,13 +787,13 @@ class _LiveReelCommentsState extends State<_LiveReelComments> with ForegroundSyn
                 crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(name, maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12.5,
-                      color: BlinkColors.ink, fontWeight: FontWeight.w900)),
+                    style: TextStyle(fontSize: 12.5,
+                      color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w900)),
                   const SizedBox(height: 5),
                   Text(deleted ? 'Comment deleted'
                     : (value['body'] ?? '').toString(),
                     style: TextStyle(fontSize: 13,
-                      color: deleted ? BlinkColors.muted : BlinkColors.ink,
+                      color: deleted ? Theme.of(context).colorScheme.onSurfaceVariant : Theme.of(context).colorScheme.onSurface,
                       height: 1.42)),
                 ]),
             ),
@@ -851,9 +851,9 @@ class _LiveReelCommentsState extends State<_LiveReelComments> with ForegroundSyn
             Expanded(child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Reel conversations',
+                Text('Reel conversations',
                   style: TextStyle(fontSize: 18.5,
-                    color: BlinkColors.ink, fontWeight: FontWeight.w900)),
+                    color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w900)),
                 Text('${_comments.length} conversations · Join in',
                   style: const TextStyle(
                     fontSize: 11, color: BlinkColors.muted)),
@@ -899,7 +899,7 @@ class _LiveReelCommentsState extends State<_LiveReelComments> with ForegroundSyn
             margin: const EdgeInsets.symmetric(horizontal: 12),
             padding: const EdgeInsets.symmetric(horizontal: 12),
             decoration: BoxDecoration(
-              color: BlinkColors.orangeSoft,
+              color: blinkTint(context),
               borderRadius: BorderRadius.circular(14)),
             child: Row(children: [
               const Icon(Icons.reply_rounded,
@@ -931,7 +931,7 @@ class _LiveReelCommentsState extends State<_LiveReelComments> with ForegroundSyn
                 prefixIcon: const Icon(Icons.edit_note_rounded,
                   color: BlinkColors.orangeDark),
                 filled: true,
-                fillColor: const Color(0xFFFFF2E9)),
+                fillColor: blinkRaised(context)),
             )),
             const SizedBox(width: 9),
             Material(
