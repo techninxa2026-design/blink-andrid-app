@@ -41,9 +41,14 @@ void main() {
         data:const MediaQueryData(disableAnimations:true),
         child:Scaffold(body:Center(child:SizedBox(width:100,
           child:BlinkFloatingCheckinMessage(message:'A real check-in',height:44,avatar:provider)))))));
-      await tester.runAsync(() async {
-        await Future<void>.delayed(const Duration(milliseconds:100));
-      });
+      // Native image decoding and the raster sample complete outside fake time.
+      for(var i=0;i<30;i++) {
+        await tester.runAsync(() async { await Future<void>.delayed(const Duration(milliseconds:50)); });
+        await tester.pump();
+        final d=tester.widget<Container>(find.byKey(const ValueKey('checkin-glowing-surface'))).decoration! as BoxDecoration;
+        final color=d.boxShadow!.first.color;
+        if(color.b>color.r)break;
+      }
       await tester.pumpAndSettle();
       final container=tester.widget<Container>(find.byKey(const ValueKey('checkin-glowing-surface')));
       final decoration=container.decoration! as BoxDecoration;

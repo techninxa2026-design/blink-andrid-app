@@ -1,3 +1,5 @@
+import 'package:image_picker/image_picker.dart';
+import '../widgets/plan_chat_attachments.dart';
 import '../widgets/blink_chat_ui.dart';
 import 'dart:async';
 import 'live_people.dart' show LivePublicProfileScreen;
@@ -955,35 +957,87 @@ class LiveIrlChatScreen extends StatefulWidget{
   @override State<LiveIrlChatScreen> createState()=>_IrlChatState();
 }
 class _IrlChatState extends State<LiveIrlChatScreen> with ForegroundSync<LiveIrlChatScreen> {
-  int _syncLoadGeneration = 0;
-  @override
-  Future<void> refreshFromServer() => _load();
-  final text=TextEditingController();List<dynamic> messages=[];String? error;String myId='';bool busy=false;
+  int _syncLoadGeneration=0;
+  final text=TextEditingController();
+  List<dynamic> messages=[];
+  String? error;
+  String myId='',bearer='';
+  bool busy=false,loading=true,authorized=false,picking=false,opening=false;
+  XFile? attachment;
+  String get base=>'/irl/plans/'+Uri.encodeComponent(widget.planId);
+  @override Future<void> refreshFromServer()=>_load();
   @override void initState(){super.initState();_load();}
   @override void dispose(){text.dispose();super.dispose();}
   Future<void> _load() async {
-    final request = ++_syncLoadGeneration;try{final data=obj(await LiveApi.call('GET','/irl/plans/${widget.planId}/messages'));
+    final request=++_syncLoadGeneration;
+    try{
+      final data=obj(await LiveApi.call('GET',base+'/messages'));
       final user=await BlinkAuthApi.cachedUser();
-      if (mounted && request == _syncLoadGeneration)setState((){messages=arr(data['messages']);myId=field(user,'id');error=null;});}
-    catch(e){if (mounted && request == _syncLoadGeneration)setState(()=>error=e.toString());}}
+      final token=await BlinkAuthApi.getToken();
+      if(mounted&&request==_syncLoadGeneration)setState((){
+        messages=arr(data['messages']);myId=field(user,'id');bearer=token??'';
+        error=null;loading=false;authorized=true;
+      });
+    }catch(e){
+      if(mounted&&request==_syncLoadGeneration)setState((){
+        error=e.toString();loading=false;authorized=false;messages=[];bearer='';
+      });
+    }
+  }
+  Future<void> _pick()async{
+    if(busy||picking||!authorized)return;
+    setState(()=>picking=true);
+    try{
+      final picked=await pickPlanAttachment(context);
+      if(mounted&&picked!=null)setState(()=>attachment=picked);
+    }catch(e){if(mounted)liveNotice(context,e.toString());}
+    finally{if(mounted)setState(()=>picking=false);}
+  }
   Future<void> _send()async{
-    final draft=text.text.trim();if(busy||draft.isEmpty)return;
+    final draft=text.text.trim(),file=attachment;
+    if(busy||picking||!authorized||(draft.isEmpty&&file==null))return;
     setState(()=>busy=true);
-    try{await LiveApi.call('POST','/irl/plans/${widget.planId}/messages',{'text':draft});
-      if(mounted&&text.text.trim()==draft)text.clear();await _load();
+    try{
+      if(file==null)await LiveApi.call('POST',base+'/messages',{'text':draft});
+      else await sendPlanAttachment(base,file,draft);
+      if(!mounted)return;
+      if(text.text.trim()==draft)text.clear();
+      setState(()=>attachment=null);
+      await _load();
     }catch(e){if(mounted)liveNotice(context,e.toString());}
     finally{if(mounted)setState(()=>busy=false);}
   }
-  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:BlinkBrandedTitle(widget.title)),body:Column(children:[
-    if(error!=null)liveError(error,_load),
-    Expanded(child:RefreshIndicator(onRefresh:_load,child:ListView.builder(reverse:true,
-      physics:const AlwaysScrollableScrollPhysics(),padding:const EdgeInsets.symmetric(vertical:10),
-      itemCount:messages.isEmpty?1:messages.length,itemBuilder:(_,i){
-        if(messages.isEmpty)return const Center(child:Text('Start the plan conversation.'));
-        final m=obj(messages[messages.length-1-i]);
-        return BlinkChatBubble(mine:field(m,'senderId',field(m['sender'],'id'))==myId,
-          sender:field(m['sender'],'name','Blink member'),time:blinkChatTime(context,field(m,'createdAt')),child:Text(field(m,'text')));
-      }))),
-    BlinkChatComposer(controller:text,onSend:_send,busy:busy),
-  ]));
+  Future<void> _open(Map<String,dynamic> m)async{
+    if(opening||!authorized)return;
+    opening=true;
+    try{await openPlanAttachment(context,base,m);}
+    catch(e){if(mounted)liveNotice(context,e.toString());}
+    finally{opening=false;}
+  }
+  @override Widget build(BuildContext context)=>Scaffold(
+    appBar:AppBar(title:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
+      Text(widget.title,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:17,fontWeight:FontWeight.w800)),
+      Text('Private plan chat',style:TextStyle(fontSize:11,color:Theme.of(context).colorScheme.onSurfaceVariant)),
+    ])),
+    body:Column(children:[
+      Expanded(child:loading?const Center(child:CircularProgressIndicator()):error!=null?liveError(error,_load):
+        RefreshIndicator(onRefresh:_load,child:ListView.builder(reverse:true,
+          physics:const AlwaysScrollableScrollPhysics(),padding:const EdgeInsets.symmetric(vertical:10),
+          itemCount:messages.isEmpty?1:messages.length,itemBuilder:(_,i){
+            if(messages.isEmpty)return const Center(child:Text('Start the plan conversation.'));
+            final m=obj(messages[messages.length-1-i]),hasFile=field(m,'attachmentName').isNotEmpty;
+            return BlinkChatBubble(mine:myId.isNotEmpty&&field(m,'senderId')==myId,
+              sender:field(m['sender'],'name','Blink member'),time:blinkChatTime(context,field(m,'createdAt')),
+              child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
+                if(hasFile)PlanChatAttachment(message:m,base:base,bearer:bearer,onOpen:()=>_open(m)),
+                if(field(m,'text').isNotEmpty)Text(field(m,'text')),
+              ]));
+          }))),
+      if(authorized&&attachment!=null)ListTile(dense:true,leading:const Icon(Icons.attach_file),
+        title:Text(attachment!.name,maxLines:1,overflow:TextOverflow.ellipsis),
+        subtitle:const Text('Ready to send'),
+        trailing:IconButton(tooltip:'Remove attachment',onPressed:busy?null:()=>setState(()=>attachment=null),icon:const Icon(Icons.close))),
+      if(authorized)BlinkChatComposer(controller:text,onSend:_send,onAttach:_pick,busy:busy||picking,pending:attachment!=null),
+    ]),
+  );
 }
