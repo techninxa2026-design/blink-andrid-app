@@ -4,6 +4,8 @@ import 'dart:ui' as ui;
 
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show compute;
+import '../core/photo_orientation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 import 'package:flutter/services.dart' show PlatformException, DeviceOrientation;
@@ -590,9 +592,12 @@ class _BlinkRealCaptureScreenState extends State<BlinkRealCaptureScreen> with Wi
     }
   }
 
+  bool _capturing = false;
+
   Future<void> _shoot() async {
     final camera = _camera;
-    if (_uploading || camera == null || !camera.value.isInitialized) return;
+    if (_uploading || _capturing || camera == null || !camera.value.isInitialized) return;
+    _capturing = true;
     try {
       // CameraX cannot reliably take still photographs while the analysis
       // image stream is active. Freeze the last face position before capture.
@@ -611,7 +616,17 @@ class _BlinkRealCaptureScreenState extends State<BlinkRealCaptureScreen> with Wi
         await camera.lockCaptureOrientation(camera.value.deviceOrientation);
         try {
           final photo = await camera.takePicture();
-          await _selectFile(photo, video: false);
+          final normalized = await compute(normalizeCapturedJpeg, await photo.readAsBytes());
+          if (!mounted || _closed) return;
+          if (normalized == null) {
+            await _selectFile(photo, video: false);
+          } else {
+            final dir = await Directory.systemTemp.createTemp('blink_upright_');
+            _temporaryMediaDirectories.add(dir);
+            final output = File('${dir.path}/capture.jpg');
+            await output.writeAsBytes(normalized, flush: true);
+            await _selectFile(XFile(output.path), video: false);
+          }
         } finally {
           if (identical(_camera, camera) && camera.value.isInitialized) {
             await camera.unlockCaptureOrientation();
@@ -621,7 +636,7 @@ class _BlinkRealCaptureScreenState extends State<BlinkRealCaptureScreen> with Wi
     } catch (e) {
       if (mounted) setState(() => _recording = false);
       _showError('Capture failed: $e');
-    }
+    } finally { _capturing = false; }
   }
 
   Future<void> _selectFile(XFile file, {required bool video}) async {
