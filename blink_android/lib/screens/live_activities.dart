@@ -704,6 +704,7 @@ class _HeartsState extends State<LiveHeartsScreen> with ForegroundSync<LiveHeart
   List<dynamic> threads = [];
   String? error;
   bool loading = true;
+  @override bool get syncOnHeartEvents => true;
   @override int get syncIntervalSeconds => 2;
   @override Future<void> refreshFromServer() => _load();
   @override void initState(){super.initState(); _load();}
@@ -851,6 +852,7 @@ class _HeartThreadState extends State<LiveHeartThreadScreen> with ForegroundSync
   Map<String,dynamic> data={};
   String? error;
   bool busy=false;
+  @override bool get syncOnHeartEvents=>true;
   @override int get syncIntervalSeconds=>2;
   @override Future<void> refreshFromServer() async {if(!busy)await _load();}
   @override void initState(){super.initState();_load();}

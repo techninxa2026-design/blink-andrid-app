@@ -6,6 +6,7 @@ import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:socket_io_client/socket_io_client.dart' as IO;
 
 import '../core/blink_auth_api.dart';
+import '../core/live_updates.dart';
 import '../core/live_api.dart';
 import 'blink_call_audio_policy.dart';
 
@@ -88,7 +89,8 @@ class BlinkCalls extends ChangeNotifier {
       raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
 
   Future<void> connectIfSignedIn() async {
-    final token = await BlinkAuthApi.getToken();
+    String? token;
+    try { token = await BlinkAuthApi.getToken(); } catch (_) { return; }
     if (token == null || token.isEmpty) {
       if (_socket != null) disconnect();
       return;
@@ -124,6 +126,7 @@ class BlinkCalls extends ChangeNotifier {
       connected = false;
       notifyListeners();
     });
+    socket.on('hearts-changed', (_) => BlinkLiveUpdates.notifyHeart());
     socket.on('call-error', (raw) {
       final message = _map(raw)['error']?.toString() ?? '';
       if (message.isNotEmpty) {
