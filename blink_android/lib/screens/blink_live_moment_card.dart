@@ -125,6 +125,8 @@ class _BlinkLiveMomentCardState extends State<BlinkLiveMomentCard>
     if (_busy) return;
     // A quick tap toggles the default Like, or removes the existing reaction.
     // The server uses the same emoji to remove and a different one to replace.
+    if (_activity == null) await _loadActivity();
+    if (!mounted || _busy) return;
     final current = (_activity?['myReaction'] ?? '').toString();
     await _applyReaction(current.isEmpty ? '👍' : current);
   }
@@ -343,11 +345,11 @@ class _BlinkLiveMomentCardState extends State<BlinkLiveMomentCard>
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
                   decoration: BoxDecoration(
-                    color: BlinkColors.orangeSoft,
+                    color: blinkTint(sheetContext),
                     borderRadius: BorderRadius.circular(13)),
                   child: Row(children: [
-                    const Expanded(child: Text('Your earned BP',
-                      style: TextStyle(color: Theme.of(context).colorScheme.onSurface))),
+                    Expanded(child: Text('Your earned BP',
+                      style: TextStyle(color: Theme.of(sheetContext).colorScheme.onSurface))),
                     Text('${earned?.toStringAsFixed(1) ?? '—'} BP', style:
                       const TextStyle(color: BlinkColors.orangeDark,
                         fontWeight: FontWeight.w900)),
@@ -370,14 +372,14 @@ class _BlinkLiveMomentCardState extends State<BlinkLiveMomentCard>
                       onPressed: sending ? null : () => update(() => selected = amount),
                       style: OutlinedButton.styleFrom(
                         padding: EdgeInsets.zero,
-                        backgroundColor: chosen ? BlinkColors.orangeSoft : Colors.white,
+                        backgroundColor: chosen ? blinkTint(sheetContext) : Theme.of(sheetContext).colorScheme.surface,
                         side: BorderSide(
                           color: chosen ? BlinkColors.orange : BlinkColors.line,
                           width: chosen ? 1.5 : 1),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(11))),
                       child: Text('$amount BP', style: TextStyle(
-                        color: chosen ? BlinkColors.orangeDark : BlinkColors.ink,
+                        color: chosen ? Theme.of(sheetContext).colorScheme.primary : Theme.of(sheetContext).colorScheme.onSurface,
                         fontWeight: chosen ? FontWeight.w800 : FontWeight.w500)),
                     );
                   },
@@ -909,6 +911,10 @@ class _BlinkLiveMomentCardState extends State<BlinkLiveMomentCard>
     final reaction = (_activity?['myReaction'] ?? '').toString();
     final total = _activity?['reactionTotal'] ?? 0;
     final comments = _activity?['commentCount'] ?? 0;
+    final counts = _activity?['reactionCounts'];
+    final summary = counts is Map ? counts.entries.where((e) => e.value is num && (e.value as num) > 0).toList() : <MapEntry<dynamic,dynamic>>[];
+    summary.sort((a,b) => (b.value as num).compareTo(a.value as num));
+    final topReactions = summary.take(3).map((e) => e.key.toString()).join('');
     final video = _video;
 
     return Container(
@@ -1019,7 +1025,7 @@ class _BlinkLiveMomentCardState extends State<BlinkLiveMomentCard>
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
           child: Row(children:[
             if (total.toString() != '0') ...[
-              const Text('👍', style: TextStyle(fontSize: 13)),
+              Text(topReactions.isEmpty ? (reaction.isEmpty ? '👍' : reaction) : topReactions, style: const TextStyle(fontSize: 13)),
               const SizedBox(width: 5),
               Text('$total', style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
             ],
@@ -1161,9 +1167,9 @@ class _BlinkMomentCommentsState extends State<_BlinkMomentComments> with Foregro
                   Row(children: [
                     Expanded(child: Text(name,
                       maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 12,
+                      style: TextStyle(fontSize: 12,
                         fontWeight: FontWeight.w900,
-                        color: BlinkColors.ink))),
+                        color: Theme.of(context).colorScheme.onSurface))),
                     if (mine && !deleted)
                       SizedBox(width: 30, height: 30, child: IconButton(
                         padding: EdgeInsets.zero,
