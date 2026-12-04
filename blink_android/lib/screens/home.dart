@@ -15,6 +15,7 @@ import '../widgets/ui.dart';
 import '../widgets/blink_motion.dart';
 import '../widgets/home_navigation.dart';
 import '../widgets/blink_full_drawer.dart';
+import '../widgets/compact_home_header.dart';
 
 import 'blink_moment_story_gallery.dart';
 import 'blink_real_capture.dart';
@@ -112,9 +113,18 @@ class HomeScreen extends StatelessWidget {
           },
         ),
 
-        actions: const [
-          BlinkMessageButton(),
-          SizedBox(width: 8),
+        actions: [
+          const BlinkMessageButton(),
+          const SizedBox(width: 4),
+          IconButton(
+            key: const ValueKey('blink-home-profile'),
+            tooltip: 'My profile',
+            onPressed: () => go(context, '/profile'),
+            icon: CircleAvatar(radius: 17, backgroundColor: blinkTint(context),
+              child: Icon(Icons.person_outline_rounded, size: 21,
+                color: Theme.of(context).colorScheme.primary)),
+          ),
+          const SizedBox(width: 4),
         ],
       ),
 
@@ -620,182 +630,19 @@ class _BlinkMomentsFeedState extends State<_BlinkMomentsFeed>
   // ==========================================================
 
   Widget _buildHeader() {
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      if (widget.showCheckins)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Expanded(child: Text('Check-ins', style: Theme.of(context).textTheme.titleLarge)),
-              TextButton.icon(onPressed: () => go(context, '/checkin/create'),
-                icon: const Icon(Icons.add, size: 18), label: const Text('Write note')),
-            ]),
-            if (_checkins.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 8),
-              child: Text('No active Check-ins from your connections.')),
-            ..._checkins.map((raw) {
-              final item = obj(raw);
-              final own = field(item, 'userId') == _viewerId;
-              return Card(
-                margin: const EdgeInsets.only(bottom: 7),
-                child: ListTile(
-                  leading: liveAvatar(item['user'], radius: 21),
-                  title: Text(own ? 'You' : field(item['user'], 'name', 'Blink friend'),
-                    style: const TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('${field(item, 'emoji')} ${field(item, 'status')}'),
-                    if (field(item, 'note').isNotEmpty) Text(field(item, 'note')),
-                  ]),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () => go(context, own ? '/checkin/create' : '/checkins'),
-                ),
-              );
-            }),
-          ]),
-        ),
-      BlinkReveal(child: Container(
-        margin: EdgeInsets.fromLTRB(13, widget.showCheckins ? 8 : 12,
-          13, widget.showCheckins ? 7 : 12),
-        clipBehavior: Clip.antiAlias,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft, end: Alignment.bottomRight,
-            colors: [Color(0xFF2B1E27), Color(0xFF933E32),
-              Color(0xFFFA6925)]),
-          borderRadius: BorderRadius.only(
-            topLeft: Radius.circular(29),
-            topRight: Radius.circular(11),
-            bottomLeft: Radius.circular(12),
-            bottomRight: Radius.circular(29))),
-        child: Stack(children: [
-          Positioned(top: -57, right: -51,
-            child: IgnorePointer(child: Container(
-              width: 192, height: 192,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: const Color(0x39FFFFFF), width: 31)),
-            ))),
-          const Positioned(right: 10, bottom: -44,
-            child: IgnorePointer(child: Icon(Icons.auto_awesome_rounded,
-              size: 142, color: Color(0x1CFFFFFF)))),
-          Padding(
-            padding: EdgeInsets.fromLTRB(17, widget.showCheckins ? 15 : 19,
-              16, widget.showCheckins ? 15 : 18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: const Color(0x30FFFFFF),
-                      borderRadius: BorderRadius.circular(22),
-                      border: Border.all(color: const Color(0x38FFFFFF))),
-                    child: const Text('✦  THE BLINK FEED',
-                      style: TextStyle(fontSize: 9.5, letterSpacing: 1.2,
-                        fontWeight: FontWeight.w900,
-                        color: Colors.white))),
-                  const Spacer(),
-                  if (!_loading && _items.isNotEmpty)
-                    Text(_items.length.toString() + ' moments',
-                      style: const TextStyle(
-                        fontSize: 10.5,
-                        color: Color(0xFFFFE3D4),
-                        fontWeight: FontWeight.w700)),
-                ]),
-                SizedBox(height: widget.showCheckins ? 10 : 13),
-                const Text('Your world, right now.',
-                  maxLines: 2, overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 22.5,
-                    letterSpacing: -.7, height: 1.1,
-                    color: Colors.white,
-                    fontWeight: FontWeight.w900)),
-                const SizedBox(height: 6),
-                const Text('Discover real stories. Create one worth sharing.',
-                  maxLines: 2, overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 11.7,
-                    height: 1.35, color: Color(0xFFFFE5D9))),
-                SizedBox(height: widget.showCheckins ? 12 : 15),
-                Wrap(spacing: 8, runSpacing: 9, children: [
-                  FilledButton.icon(
-                    onPressed: () => go(context, '/capture'),
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(0, 43),
-                      backgroundColor: Colors.white,
-                      foregroundColor: BlinkColors.orangeDark,
-                      padding: const EdgeInsets.symmetric(horizontal: 14)),
-                    icon: const Icon(Icons.add_a_photo_rounded, size: 17),
-                    label: const Text('Create a Moment')),
-                  OutlinedButton.icon(
-                    onPressed: () => _changeFeed(1),
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(0, 43),
-                      foregroundColor: Colors.white,
-                      side: const BorderSide(color: Color(0x98FFFFFF)),
-                      padding: const EdgeInsets.symmetric(horizontal: 13)),
-                    icon: const Icon(Icons.grid_view_rounded, size: 16),
-                    label: const Text('My Moments')),
-                ]),
-              ],
-            ),
-          ),
-        ]),
-      )),
-      if (widget.showCheckins)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(18, 12, 17, 7),
-          child: Row(children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('YOUR BLINK WORLD',
-                    style: TextStyle(
-                      fontSize: 9.5,
-                      letterSpacing: 1.3,
-                      color: BlinkColors.orangeDark,
-                      fontWeight: FontWeight.w900)),
-                  const SizedBox(height: 3),
-                  Text(_mine ? 'My Moments' : 'Explore Moments',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.onSurface,
-                      fontSize: 19,
-                      letterSpacing: -.45,
-                      fontWeight: FontWeight.w900)),
-                ],
-              ),
-            ),
-            TextButton.icon(
-              onPressed: _refresh,
-              icon: const Icon(Icons.refresh_rounded, size: 17),
-              label: const Text('Refresh'),
-              style: TextButton.styleFrom(
-                foregroundColor: BlinkColors.orangeDark,
-                minimumSize: const Size(0, 40),
-                padding: const EdgeInsets.symmetric(horizontal: 8)),
-            ),
-          ]),
-        )
-      else
-        BlinkSectionBand(
-          eyebrow: _mine ? 'YOUR COLLECTION' : 'THE COMMUNITY',
-          title: _mine ? 'Your Moments' : 'Discover Moments',
-          subtitle: _mine ? 'Everything you have shared'
-            : 'People, places and stories from across Blink',
-          mood: BlinkMood.studio,
-          icon: Icons.auto_awesome_rounded,
-        ),
-      BlinkChips(
-        key: ValueKey('moments-' + (_mine ? 'mine' : 'public')),
-        initial: _mine ? 1 : 0,
-        labels: const ['Public Moments', 'My Moments'],
-        onChanged: _changeFeed,
-      ),
-      const SizedBox(height: 13),
-    ]);
+    return BlinkCompactHomeHeader(
+      showCheckins: widget.showCheckins,
+      checkins: _checkins,
+      viewerId: _viewerId,
+      mine: _mine,
+      loading: _loading,
+      onCreate: () => go(context, '/capture'),
+      onReels: () => go(context, '/reels'),
+      onNote: () => go(context, '/checkin/create'),
+      onCheckin: (own) => go(context, own ? '/checkin/create' : '/checkins'),
+      onRefresh: _refresh,
+      onFeedChanged: _changeFeed,
+    );
   }
 
   // ==========================================================

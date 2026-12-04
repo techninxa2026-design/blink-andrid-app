@@ -8,6 +8,7 @@ class BlinkFullDrawer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Drawer(
       width: MediaQuery.sizeOf(context).width * .86,
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
@@ -16,7 +17,7 @@ class BlinkFullDrawer extends StatelessWidget {
           children: [
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.fromLTRB(20, 18, 12, 18),
+              padding: const EdgeInsets.fromLTRB(18, 12, 10, 12),
               decoration: const BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topLeft, end: Alignment.bottomRight,
@@ -40,16 +41,11 @@ class BlinkFullDrawer extends StatelessWidget {
                             height: 25, fit: BoxFit.contain,
                             semanticLabel: 'Blink official logo'),
                         ),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 7),
                         const Text('YOUR BLINK UNIVERSE',
                           style: TextStyle(color: Color(0xFFFFD0AD),
                             letterSpacing: 1.6,
                             fontSize: 9.5,fontWeight: FontWeight.w900)),
-                        const SizedBox(height: 5),
-                        const Text('Make your next moment count.',
-                          maxLines: 2, overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: Colors.white, fontSize: 12,
-                            fontWeight: FontWeight.w700)),
                       ],
                     ),
                   ),
@@ -61,6 +57,7 @@ class BlinkFullDrawer extends StatelessWidget {
                 ],
               ),
             ),
+            Divider(height: 1, color: colors.outlineVariant),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(10, 10, 10, 22),
@@ -106,16 +103,16 @@ class _DrawerSection extends StatelessWidget {
   final String title;
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(13, 18, 13, 8),
+    padding: const EdgeInsets.fromLTRB(12, 14, 12, 7),
     child: Row(children: [
       Container(width: 7,height: 7,
         decoration: const BoxDecoration(
           color: BlinkColors.orange,shape: BoxShape.circle)),
       const SizedBox(width: 9),
-      Expanded(child: Text(title, style: const TextStyle(
-        color: BlinkColors.orangeDark,fontSize: 10.5,
+      Expanded(child: Text(title, style: TextStyle(
+        color: Theme.of(context).colorScheme.primary,fontSize: 10.5,
         fontWeight: FontWeight.w900,letterSpacing: 1.4))),
-      const Expanded(child: Divider(color: Color(0xFFFFDDCC))),
+      Expanded(child: Divider(color: Theme.of(context).colorScheme.outlineVariant)),
     ]),
   );
 }
@@ -129,33 +126,38 @@ class _DrawerLink extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final selected = ModalRoute.of(context)?.settings.name == route;
-    final accent = route.startsWith('/business') ? const Color(0xFF1A6470)
+    final scheme = Theme.of(context).colorScheme;
+    final night = Theme.of(context).brightness == Brightness.dark;
+    final baseAccent = route.startsWith('/business') ? const Color(0xFF1A6470)
       : route.startsWith('/irl') ? const Color(0xFF047F93)
       : route.startsWith('/exchange') ? const Color(0xFF574DB3)
       : route.startsWith('/hearts') || route.startsWith('/people')
         ? const Color(0xFFE63B66)
       : BlinkColors.orangeDark;
+    final accent = night ? Color.lerp(baseAccent, Colors.white, .38)! : baseAccent;
     return Padding(
     padding: const EdgeInsets.symmetric(vertical: 3),
     child: Material(
-      color: selected ? accent.withValues(alpha: .09) : Colors.white,
+      color: selected ? Color.alphaBlend(accent.withValues(alpha: .14), scheme.surface) : scheme.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(17),
-        side: BorderSide(color: accent.withValues(alpha: selected ? .40 : .12)),
+        borderRadius: BorderRadius.circular(13),
+        side: BorderSide(color: selected ? accent.withValues(alpha: .55) : scheme.outlineVariant),
       ),
       clipBehavior: Clip.antiAlias,
       child: ListTile(
       dense: true,
+      minTileHeight: 50,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       leading: Container(
-        width: 37, height: 37,
+        width: 34, height: 34,
         decoration: BoxDecoration(
           color: accent.withValues(alpha: .10),
           borderRadius: BorderRadius.circular(12)),
         child: Icon(icon, size: 20, color: accent),
       ),
       title: Text(title, style: TextStyle(
-        color: Theme.of(context).colorScheme.onSurface,
+        color: scheme.onSurface,
             fontSize: 13, fontWeight: FontWeight.w700)),
       trailing: selected
         ? Icon(Icons.circle_rounded, size: 10, color: accent)
@@ -163,7 +165,7 @@ class _DrawerLink extends StatelessWidget {
       onTap: () {
         final navigator = Navigator.of(context);
         navigator.pop();
-        navigator.pushNamed(route);
+        if (!selected) navigator.pushNamed(route);
       },
       ),
     ),
