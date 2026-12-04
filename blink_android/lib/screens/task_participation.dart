@@ -1,3 +1,4 @@
+import '../widgets/blink_image_preview.dart';
 import '../core/foreground_sync.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -97,7 +98,7 @@ class _FullTaskDetailState extends State<FullTaskDetail> with ForegroundSync<Ful
           if(arr(task['images']).isNotEmpty)SizedBox(height:136,
             child:ListView(scrollDirection:Axis.horizontal,children:[
               ...arr(task['images']).map((image)=>Padding(padding:const EdgeInsets.all(4),
-                child:Image.network(LiveApi.root+'/task-media/images/'+
+                child:BlinkZoomImage.network(LiveApi.root+'/task-media/images/'+
                   Uri.encodeComponent(field(image,'id')),width:130,fit:BoxFit.cover,
                   errorBuilder:(_,__,___)=>const Icon(Icons.broken_image_outlined)))),
             ])),

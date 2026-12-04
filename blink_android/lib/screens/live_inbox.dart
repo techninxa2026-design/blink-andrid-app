@@ -1,3 +1,4 @@
+import '../widgets/blink_image_preview.dart';
 import 'dart:io';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -883,7 +884,7 @@ class _LiveChatState extends State<LiveChatScreen>
     final url='${LiveApi.root}/inbox/media/${Uri.encodeComponent(id)}';
     if(type=='image'){
       return ClipRRect(borderRadius:BorderRadius.circular(12),
-        child:Image.network(url,headers:{'Authorization':'Bearer $bearer'},
+        child:BlinkZoomImage.network(url,headers:{'Authorization':'Bearer $bearer'},
           width:220,height:175,fit:BoxFit.cover,
           errorBuilder:(_,__,___)=>const Text('Image unavailable')));
     }

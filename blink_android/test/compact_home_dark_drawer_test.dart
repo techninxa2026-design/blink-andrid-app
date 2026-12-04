@@ -26,21 +26,19 @@ void main() {
         addTearDown((){tester.view.resetPhysicalSize();tester.view.resetDevicePixelRatio();});
         int? selected;
         String? tapped;
-        var creates=0;
         await tester.pumpWidget(MaterialApp(theme:theme,home:Scaffold(body:SingleChildScrollView(
           child:BlinkCompactHomeHeader(showCheckins:true,viewerId:'me',mine:false,loading:false,
             checkins:const [
               {'userId':'me','user':{'name':'My name'},'status':'Working','emoji':'💻','note':'Today is busy'},
               {'userId':'other','user':{'name':'Another friend'},'status':'Enjoying the day','emoji':'😊','note':'A real update'},
             ],
-            onCreate:()=>creates++,onReels:(){},onCreateCheckin:(){},onRefresh:(){},
+            onCreate:(){},onReels:(){},onCreateCheckin:(){},onRefresh:(){},
             onFeedChanged:(i)=>selected=i,onCheckin:(value)=>tapped=value['userId'].toString()),
         ))));
         expect(find.text('Your world, right now.'),findsNothing);
         expect(find.text('Today is busy'),findsOneWidget);
         expect(find.text('A real update'),findsOneWidget);
-        await tester.tap(find.text('Create'));
-        expect(creates,1);
+        expect(find.byKey(const ValueKey('blink-home-quick-actions')), findsNothing);
         await tester.tap(find.text('A real update'));
         expect(tapped,'other');
         expect(find.text('Write note'),findsNothing);

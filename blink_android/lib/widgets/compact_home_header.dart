@@ -27,23 +27,7 @@ class BlinkCompactHomeHeader extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children:[
-        Material(
-          key: const ValueKey('blink-home-quick-actions'),
-          color: colors.surface,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15),
-            side: BorderSide(color: colors.outlineVariant)),
-          child: Padding(padding: const EdgeInsets.all(9), child: Row(children:[
-            Expanded(child: _QuickAction(icon:Icons.add_a_photo_outlined,label:'Create',onTap:onCreate,primary:true)),
-            const SizedBox(width:6),
-            Expanded(child: _QuickAction(icon:Icons.video_library_outlined,label:'Reels',onTap:onReels)),
-            if(showCheckins)...[
-              const SizedBox(width:6),
-              Expanded(child: _QuickAction(icon:Icons.edit_note_rounded,label:'Check-in',onTap:onCreateCheckin)),
-            ],
-          ])),
-        ),
         if(showCheckins)...[
-          const SizedBox(height:12),
           Row(children:[
             Expanded(child:Text('Check-ins',style:Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight:FontWeight.w800))),
             TextButton.icon(onPressed:onCreateCheckin,icon:const Icon(Icons.add,size:17),
@@ -180,26 +164,3 @@ class _CheckinBubble extends StatelessWidget {
   }
 }
 
-class _QuickAction extends StatelessWidget {
-  const _QuickAction({required this.icon,required this.label,required this.onTap,this.primary=false});
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-  final bool primary;
-  @override Widget build(BuildContext context) {
-    final scheme=Theme.of(context).colorScheme;
-    return Material(color:primary?blinkTint(context):scheme.surfaceContainerHighest,
-      borderRadius:BorderRadius.circular(11),
-      child:InkWell(onTap:onTap,borderRadius:BorderRadius.circular(11),
-        child:Padding(padding:const EdgeInsets.symmetric(horizontal:4,vertical:8),
-          child:Column(mainAxisSize:MainAxisSize.min,children:[
-            Icon(icon,size:22,color:primary?scheme.primary:scheme.onSurfaceVariant),
-            const SizedBox(height:4),
-            Text(label,textAlign:TextAlign.center,style:TextStyle(fontSize:12,fontWeight:FontWeight.w700,
-              color:primary?scheme.primary:scheme.onSurface)),
-          ]),
-        ),
-      ),
-    );
-  }
-}

@@ -1,3 +1,4 @@
+import '../widgets/blink_image_preview.dart';
 import '../core/foreground_sync.dart';
 import 'dart:io';
 import 'dart:async';
@@ -675,7 +676,7 @@ class _ProfileState extends State<LiveProfileScreen> with ForegroundSync<LivePro
                     name:field(p,'name','Blink member'),
                     bio:field(p,'bio'),
                     avatar:liveAvatar(p,radius:48),
-                    cover:field(p,'coverKey').isEmpty?null:Image.network(
+                    cover:field(p,'coverKey').isEmpty?null:BlinkZoomImage.network(
                       LiveApi.url(field(p,'coverKey')),
                       fit:BoxFit.cover,
                       errorBuilder:(_,__,___)=>const SizedBox.shrink()),
@@ -1048,7 +1049,7 @@ class _PublicState extends State<LivePublicProfileScreen> with ForegroundSync<Li
                     name:field(p,'name','Blink member'),
                     bio:field(p,'bio'),
                     avatar:liveAvatar(p,radius:45),
-                    cover:field(p,'coverKey').isEmpty?null:Image.network(
+                    cover:field(p,'coverKey').isEmpty?null:BlinkZoomImage.network(
                       LiveApi.url(field(p,'coverKey')),
                       fit:BoxFit.cover,
                       errorBuilder:(_,__,___)=>const SizedBox.shrink()),

@@ -1,3 +1,8 @@
+import 'dart:io';
+import 'package:file_picker/file_picker.dart';
+import 'package:share_plus/share_plus.dart';
+import '../widgets/blink_chat_ui.dart';
+import '../widgets/blink_image_preview.dart';
 import '../core/foreground_sync.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
@@ -457,7 +462,7 @@ class _FullExchangeDetailState extends State<FullExchangeDetail> with Foreground
             SizedBox(height: 150, child: ListView(scrollDirection: Axis.horizontal, children: [
               ...arr(post['media']).map((m) => Padding(padding: const EdgeInsets.only(right: 9),
                 child: ClipRRect(borderRadius: BorderRadius.circular(12),
-                  child: Image.network(LiveApi.root + '/Exchange/media/' +
+                  child: BlinkZoomImage.network(LiveApi.root + '/Exchange/media/' +
                     Uri.encodeComponent(field(m, 'id')),
                     width: 170, height: 150, fit: BoxFit.cover,
                     errorBuilder: (_, __, ___) => const SizedBox(width: 170,
@@ -524,6 +529,8 @@ class _FullExchangeThreadState extends State<FullExchangeThread> with Foreground
   Map<String, dynamic> offer = {};
   bool loading = true, busy = false;
   String error = '';
+  String myId = '', bearer = '';
+  XFile? attachment;
   String get base => '/Exchange/' + Uri.encodeComponent(widget.postId) +
     '/chats/' + Uri.encodeComponent(widget.threadId);
   @override void initState() { super.initState(); _load(); }
@@ -534,22 +541,87 @@ class _FullExchangeThreadState extends State<FullExchangeThread> with Foreground
       final results = await Future.wait([
         LiveApi.call('GET', base + '/messages'),
         LiveApi.call('GET', base + '/offer'),
+        BlinkAuthApi.cachedUser(),
+        BlinkAuthApi.getToken(),
       ]);
       if (mounted && request == _syncLoadGeneration) setState(() {
         messages = arr(results[0]);
         offer = obj(results[1]);
+        myId = field(results[2], 'id');
+        bearer = results[3]?.toString() ?? '';
         loading = false; error = '';
       });
     } catch (e) { if (mounted && request == _syncLoadGeneration) setState(() { loading = false; error = e.toString(); }); }
   }
-  Future<void> _send() async {
-    if (busy || text.text.trim().isEmpty) return;
-    setState(() => busy = true);
+  Future<void> _pickAttachment() async {
+    final choice=await showModalBottomSheet<String>(context:context,builder:(ctx)=>SafeArea(child:Column(mainAxisSize:MainAxisSize.min,children:[
+      ListTile(leading:const Icon(Icons.photo_library_outlined),title:const Text('Photo'),onTap:()=>Navigator.pop(ctx,'photo')),
+      ListTile(leading:const Icon(Icons.camera_alt_outlined),title:const Text('Camera'),onTap:()=>Navigator.pop(ctx,'camera')),
+      ListTile(leading:const Icon(Icons.attach_file),title:const Text('File'),onTap:()=>Navigator.pop(ctx,'file')),
+    ])));
+    if(choice==null||!mounted)return;
     try {
-      await LiveApi.call('POST', base + '/messages', {'text': text.text.trim()});
-      text.clear(); await _load();
-    } catch (e) { if (mounted) liveNotice(context, e.toString()); }
-    finally { if (mounted) setState(() => busy = false); }
+      XFile? picked;
+      if(choice=='file'){
+        final result=await FilePicker.platform.pickFiles(allowMultiple:false);
+        final file=result?.files.single;
+        if(file?.path!=null)picked=XFile(file!.path!,name:file.name);
+      } else {picked=await ImagePicker().pickImage(source:choice=='camera'?ImageSource.camera:ImageSource.gallery);}
+      if(picked==null||!mounted)return;
+      if(await picked.length()>10*1024*1024)throw const LiveApiError('Choose a file up to 10 MB.');
+      if(mounted)setState(()=>attachment=picked);
+    }catch(e){if(mounted)liveNotice(context,e.toString());}
+  }
+  Future<void> _send() async {
+    final draft=text.text.trim(), file=attachment;
+    if(busy||(draft.isEmpty&&file==null))return;
+    setState(()=>busy=true);
+    try{
+      if(file==null){await LiveApi.call('POST',base+'/messages',{'text':draft});}
+      else{
+        final token=await BlinkAuthApi.getToken();
+        if(token==null||token.isEmpty)throw const LiveApiError('Please sign in again.');
+        final req=http.MultipartRequest('POST',Uri.parse(LiveApi.root+base+'/attachments'));
+        req.headers['Authorization']='Bearer $token';
+        req.fields['text']=draft;
+        req.files.add(await http.MultipartFile.fromPath('file',file.path,filename:file.name));
+        final res=await http.Response.fromStream(await req.send().timeout(const Duration(minutes:2)));
+        if(res.statusCode<200||res.statusCode>=300)throw LiveApiError('Attachment upload failed (HTTP ${res.statusCode}).');
+      }
+      if(!mounted)return;
+      if(text.text.trim()==draft)text.clear();
+      setState(()=>attachment=null);
+      await _load();
+    }catch(e){if(mounted)liveNotice(context,e.toString());}
+    finally{if(mounted)setState(()=>busy=false);}
+  }
+  Future<void> _openFile(Map<String,dynamic> m) async {
+    try {
+      final token=await BlinkAuthApi.getToken();
+      if(token==null||token.isEmpty)throw const LiveApiError('Please sign in again.');
+      final res=await http.get(Uri.parse(LiveApi.root+base+'/attachments/'+Uri.encodeComponent(field(m,'id'))),
+        headers:{'Authorization':'Bearer $token'}).timeout(const Duration(seconds:45));
+      if(res.statusCode!=200)throw const LiveApiError('Attachment unavailable.');
+      final name=field(m,'attachmentName','Attachment').replaceAll(RegExp(r'[^a-zA-Z0-9._ -]'),'_');
+      final dir=await Directory.systemTemp.createTemp('blink_exchange_');
+      final file=File('${dir.path}/${name.isEmpty||name=='.'||name=='..'?'Attachment':name}');
+      await file.writeAsBytes(res.bodyBytes);
+      if(mounted)await SharePlus.instance.share(ShareParams(files:[XFile(file.path)],title:'Exchange attachment'));
+    }catch(e){if(mounted)liveNotice(context,e.toString());}
+  }
+  Widget _message(Map<String,dynamic> m) {
+    final own=field(m,'senderId')==myId, name=field(m,'attachmentName'), mime=field(m,'attachmentMime');
+    final url=LiveApi.root+base+'/attachments/'+Uri.encodeComponent(field(m,'id'));
+    return BlinkChatBubble(mine:own,sender:field(m['sender'],'name','Member'),
+      time:blinkChatTime(context,field(m,'createdAt')),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        if(name.isNotEmpty)
+          if(mime.startsWith('image/')) ClipRRect(borderRadius:BorderRadius.circular(12),
+            child:BlinkZoomImage.network(url,headers:{'Authorization':'Bearer $bearer'},width:220,height:165,fit:BoxFit.cover,
+              errorBuilder:(_,__,___)=>const Text('Photo unavailable')))
+          else TextButton.icon(onPressed:()=>_openFile(m),icon:const Icon(Icons.insert_drive_file_outlined),
+            label:Text(name,maxLines:2,overflow:TextOverflow.ellipsis)),
+        if(field(m,'text').isNotEmpty)Padding(padding:EdgeInsets.only(top:name.isEmpty?0:5),child:Text(field(m,'text'))),
+      ]));
   }
   Future<void> _propose() async {
     final amount = TextEditingController(text: field(offer, 'amount'));
@@ -608,42 +680,19 @@ class _FullExchangeThreadState extends State<FullExchangeThread> with Foreground
         ]),
       )),
       if (error.isNotEmpty) liveError(error, _load),
-      Expanded(child: loading ? const Center(child: CircularProgressIndicator())
-        : RefreshIndicator(onRefresh: _load, child: ListView(
-          padding: const EdgeInsets.all(12),
-          children: [
-            BlinkSectionBand(
-              eyebrow: 'PRIVATE CONVERSATION',
-              title: 'Negotiation thread',
-              subtitle: messages.length.toString() + ' messages',
-              mood: BlinkMood.exchange,
-              icon: Icons.forum_outlined,
-              padding: const EdgeInsets.fromLTRB(0, 0, 0, 15)),
-            if (messages.isEmpty)
-              const BlinkExperienceState(
-                title: 'Start negotiating',
-                subtitle: 'Send a thoughtful introduction or a price offer.',
-                icon: Icons.handshake_outlined,
-                mood: BlinkMood.exchange),
-            ...messages.map((m) => BlinkProCard(
-              mood: BlinkMood.exchange,
-              child: ListTile(
-              title: Text(field(m['sender'], 'name', 'Member')),
-              subtitle: Text(field(m, 'text')),
-            ))),
-          ],
-        ))),
+      Expanded(child:loading?const Center(child:CircularProgressIndicator()):RefreshIndicator(onRefresh:_load,
+        child:ListView.builder(reverse:true,padding:const EdgeInsets.symmetric(vertical:10),
+          physics:const AlwaysScrollableScrollPhysics(),itemCount:messages.isEmpty?1:messages.length,
+          itemBuilder:(_,i)=>messages.isEmpty?const Center(child:Padding(padding:EdgeInsets.all(24),child:Text('Start a private conversation.'))):
+            _message(obj(messages[messages.length-1-i]))))),
       if (!widget.owner) Padding(padding: const EdgeInsets.symmetric(horizontal: 12),
         child: OutlinedButton.icon(onPressed: _propose,
           icon: const Icon(Icons.payments_outlined),
           label: Text(offer.isEmpty ? 'Make a price offer' : 'Update price offer'))),
-      SafeArea(top: false, child: Padding(padding: const EdgeInsets.fromLTRB(8, 4, 8, 12),
-        child: Row(children: [
-          Expanded(child: TextField(controller: text, minLines: 1, maxLines: 4,
-            decoration: const InputDecoration(hintText: 'Negotiation message...'))),
-          IconButton(onPressed: busy ? null : _send,
-            icon: const Icon(Icons.send, color: BlinkColors.orange)),
-        ]))),
+      if(attachment!=null)ListTile(dense:true,leading:const Icon(Icons.attach_file),
+        title:Text(attachment!.name,maxLines:1,overflow:TextOverflow.ellipsis),
+        trailing:IconButton(tooltip:'Remove attachment',onPressed:busy?null:()=>setState(()=>attachment=null),icon:const Icon(Icons.close))),
+      BlinkChatComposer(controller:text,onSend:_send,onAttach:_pickAttachment,busy:busy,pending:attachment!=null),
     ]),
   );
 }

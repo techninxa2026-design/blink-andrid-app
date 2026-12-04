@@ -1,3 +1,4 @@
+import '../widgets/blink_image_preview.dart';
 import '../core/foreground_sync.dart';
 import 'package:flutter/material.dart';
 import '../widgets/ui.dart';
@@ -140,7 +141,7 @@ class _ReviewState extends State<FullTaskReviews> with ForegroundSync<FullTaskRe
                     child:ListView(scrollDirection:Axis.horizontal,children:[
                       ...arr(step['imageIds']).map((image)=>Padding(
                         padding:const EdgeInsets.only(right:6),
-                        child:Image.network(LiveApi.root+'/task-participations/images/'+
+                        child:BlinkZoomImage.network(LiveApi.root+'/task-participations/images/'+
                           Uri.encodeComponent(image.toString()),
                           headers:{'Authorization':'Bearer $token'},
                           width:130,height:105,fit:BoxFit.cover,

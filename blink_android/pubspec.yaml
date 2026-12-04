@@ -39,6 +39,7 @@ dependencies:
   google_mlkit_face_detection: ^0.14.0
   image: ^4.5.4
   image_picker: ^1.2.4
+  file_picker: ^10.3.0
   video_player: ^2.14.1
   get_video_thumbnail: ^0.9.1
   http_parser: ^4.1.2

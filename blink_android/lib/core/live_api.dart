@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:http_parser/http_parser.dart';
 import 'package:http/http.dart' as http;
 import 'blink_auth_api.dart';
+import '../widgets/blink_image_preview.dart';
 
 /// All data comes from the authenticated Blink NestJS API.
 class LiveApi {
@@ -102,16 +103,17 @@ void liveNotice(BuildContext context, String message) {
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
 }
 
-Widget liveAvatar(dynamic user, {double radius = 23}) {
+Widget liveAvatar(dynamic user, {double radius = 23, bool zoom = true}) {
   final name = field(user, 'name', 'Blink');
   final key = field(user, 'avatarKey');
-  return CircleAvatar(
+  final avatar = CircleAvatar(
     radius: radius,
     backgroundColor: const Color(0xFFFFE9DD),
     backgroundImage: key.isNotEmpty ? NetworkImage(LiveApi.url(key)) : null,
     child: key.isEmpty ? Text(name.isNotEmpty ? name[0].toUpperCase() : 'B',
       style: const TextStyle(color: Color(0xFFE74B00), fontWeight: FontWeight.bold)) : null,
   );
+  return zoom && key.isNotEmpty ? Builder(builder:(context)=>GestureDetector(onTap:()=>showBlinkImage(context, NetworkImage(LiveApi.url(key))),child:avatar)) : avatar;
 }
 
 Widget liveError(String? error, VoidCallback retry) => Center(
