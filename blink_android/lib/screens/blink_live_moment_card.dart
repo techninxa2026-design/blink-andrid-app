@@ -119,22 +119,18 @@ class _BlinkLiveMomentCardState extends State<BlinkLiveMomentCard>
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value ? 'Saved on this device' : 'Removed from saved items')));
   }
 
-  Future<void> _like() async {
+  static const _momentReactions = ['👍', '❤️', '🥰', '😂', '😮', '😢', '😡'];
+
+  Future<void> _quickReact() async {
     if (_busy) return;
-    setState(() => _busy = true);
-    try {
-      // Same endpoint and same toggle behavior as the Blink web Like button.
-      await BlinkHomeApi.react(widget.moment.id, '❤️');
-      await _loadActivity();
-    } catch (error) {
-      _notify('Could not like this Moment: ${BlinkHomeApi.momentActionError(error)}');
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+    // A quick tap toggles the default Like, or removes the existing reaction.
+    // The server uses the same emoji to remove and a different one to replace.
+    final current = (_activity?['myReaction'] ?? '').toString();
+    await _applyReaction(current.isEmpty ? '👍' : current);
   }
 
   /// Double tapping any Moment media gives ❤️, never toggles it OFF.
-  /// The normal heart button intentionally retains the web's toggle behavior.
+  /// The single React control displays the result of the gesture.
   Future<void> _doubleTapLove() async {
     if (!widget.active || !mounted) return;
     final destination = _likeControlPosition();
@@ -220,29 +216,6 @@ class _BlinkLiveMomentCardState extends State<BlinkLiveMomentCard>
         Offset(space.maxWidth - 41, space.maxHeight * .33),
     )),
   );
-
-  Future<void> _reaction() async {
-    if (_busy) return;
-    final selected = await showModalBottomSheet<String>(
-      context: context,
-      builder: (context) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Wrap(
-            spacing: 12,
-            runSpacing: 15,
-            children: ['❤️', '🧡', '😂', '😮', '🔥', '👏'].map((emoji) =>
-              InkWell(onTap: () => Navigator.pop(context, emoji), child: Padding(
-                padding: const EdgeInsets.all(8), child: Text(emoji, style: const TextStyle(fontSize: 31)),
-              )),
-            ).toList(),
-          ),
-        ),
-      ),
-    );
-    if (selected == null || !mounted) return;
-    await _applyReaction(selected);
-  }
 
   Future<void> _applyReaction(String selected) async {
     if (_busy || !mounted) return;
@@ -374,7 +347,7 @@ class _BlinkLiveMomentCardState extends State<BlinkLiveMomentCard>
                     borderRadius: BorderRadius.circular(13)),
                   child: Row(children: [
                     const Expanded(child: Text('Your earned BP',
-                      style: TextStyle(color: BlinkColors.ink))),
+                      style: TextStyle(color: Theme.of(context).colorScheme.onSurface))),
                     Text('${earned?.toStringAsFixed(1) ?? '—'} BP', style:
                       const TextStyle(color: BlinkColors.orangeDark,
                         fontWeight: FontWeight.w900)),
@@ -861,29 +834,19 @@ class _BlinkLiveMomentCardState extends State<BlinkLiveMomentCard>
                   constraints: BoxConstraints(maxHeight: height * .65),
                   child: SingleChildScrollView(
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      _actionTile(
-                        symbol: Icon(myReaction == '❤️'
-                          ? Icons.favorite_rounded
-                          : Icons.favorite_outline_rounded,
-                          color: myReaction == '❤️'
-                            ? const Color(0xFFFF3758) : Colors.white,
-                          size: 23),
-                        label: reactions,
-                        tooltip: 'Like Moment',
-                        tileKey: _likeActionKey,
-                        accent: const Color(0xFFFF3758),
-                        onPressed: _busy ? null : _like,
-                      ),
                       BlinkReactionDock(
                         enabled: !_busy,
+                        reactions: _momentReactions,
                         currentReaction: myReaction,
+                        onTap: _quickReact,
                         onSelected: _applyReaction,
                         child: _actionTile(
-                          symbol: Text(myReaction.isNotEmpty &&
-                              myReaction != '❤️' ? myReaction : '😊',
-                            style: const TextStyle(fontSize: 22)),
-                          label: 'React',
-                          tooltip: 'React',
+                          tileKey: _likeActionKey,
+                          symbol: myReaction.isEmpty
+                            ? const Icon(Icons.thumb_up_outlined, color: Colors.white, size: 23)
+                            : Text(myReaction, style: const TextStyle(fontSize: 23)),
+                          label: reactions == '0' ? 'React' : reactions,
+                          tooltip: 'React to Moment · hold for more',
                           onPressed: null,
                           accent: const Color(0xFFFFD08B),
                         ),
@@ -921,6 +884,25 @@ class _BlinkLiveMomentCardState extends State<BlinkLiveMomentCard>
     ]);
   }
 
+  String _reactionLabel(String emoji) => const {
+    '👍':'Like', '❤️':'Love', '🥰':'Care', '😂':'Haha',
+    '😮':'Wow', '😢':'Sad', '😡':'Angry',
+  }[emoji] ?? 'React';
+
+  Widget _feedAction(Widget icon, String label, VoidCallback? onTap, {Key? key}) {
+    final colors = Theme.of(context).colorScheme;
+    final child = SizedBox(key:key, height:48, child:Column(
+      mainAxisAlignment:MainAxisAlignment.center,
+      children:[
+        IconTheme(data:IconThemeData(color:colors.onSurfaceVariant),child:icon),
+        const SizedBox(height:3),
+        Flexible(child:FittedBox(fit:BoxFit.scaleDown, child:Text(label,
+          maxLines:1, style:TextStyle(fontSize:11,color:colors.onSurfaceVariant,fontWeight:FontWeight.w600)))),
+      ],
+    ));
+    return onTap == null ? child : InkWell(onTap:onTap,borderRadius:BorderRadius.circular(9),child:child);
+  }
+
   @override
   Widget build(BuildContext context) {
     if (widget.immersive) return _buildImmersive();
@@ -932,9 +914,9 @@ class _BlinkLiveMomentCardState extends State<BlinkLiveMomentCard>
     return Container(
       margin: const EdgeInsets.fromLTRB(12, 8, 12, 8),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: BlinkColors.line),
+        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1033,23 +1015,47 @@ class _BlinkLiveMomentCardState extends State<BlinkLiveMomentCard>
                   size: 36, color: BlinkColors.muted))),
             ),
           ),
-        Row(children: [
-          IconButton(onPressed: _busy ? null : _reaction,
-            icon: Text(reaction.isEmpty ? '♡' : reaction,
-              style: TextStyle(fontSize: 25, color: reaction.isEmpty ? BlinkColors.ink : BlinkColors.orange))),
-          Text('$total', style: const TextStyle(fontSize: 11)),
-          IconButton(onPressed: _comments, icon: const Icon(Icons.mode_comment_outlined, size: 22)),
-          Text('$comments', style: const TextStyle(fontSize: 11)),
-          IconButton(onPressed: _shareOptions, tooltip: 'Share Moment', icon: const Icon(Icons.send_outlined, size: 21)),
-          if (widget.moment.senderId != widget.myUserId)
-            IconButton(onPressed: _busy ? null : _giftBp, tooltip: 'Gift Blink Points',
-              icon: const Icon(Icons.stars_outlined, color: BlinkColors.orange, size: 23)),
-          if (widget.moment.senderId == widget.myUserId)
-            IconButton(onPressed: _viewers, tooltip: 'Moment viewers', icon: const Icon(Icons.visibility_outlined, size: 23)),
-          const Spacer(),
-          IconButton(onPressed: _toggleSave,
-            icon: Icon(_saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded)),
-        ]),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          child: Row(children:[
+            if (total.toString() != '0') ...[
+              const Text('👍', style: TextStyle(fontSize: 13)),
+              const SizedBox(width: 5),
+              Text('$total', style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+            ],
+            const Spacer(),
+            Text('$comments comments', style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+          ]),
+        ),
+        const Divider(height: 1),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
+          child: Row(children: [
+            Expanded(child: BlinkReactionDock(
+              enabled: !_busy,
+              reactions: _momentReactions,
+              currentReaction: reaction,
+              onTap: _quickReact,
+              onSelected: _applyReaction,
+              child: _feedAction(
+                reaction.isEmpty ? const Icon(Icons.thumb_up_outlined, size: 20)
+                  : Text(reaction, style: const TextStyle(fontSize: 20)),
+                reaction.isEmpty ? 'React' : _reactionLabel(reaction),
+                null,
+                key: _likeActionKey,
+              ),
+            )),
+            Expanded(child: _feedAction(const Icon(Icons.mode_comment_outlined, size:20), 'Comment', _comments)),
+            Expanded(child: _feedAction(
+              Icon(widget.moment.senderId == widget.myUserId ? Icons.visibility_outlined : Icons.stars_outlined, size:20),
+              widget.moment.senderId == widget.myUserId ? 'Views' : 'BP',
+              widget.moment.senderId == widget.myUserId ? _viewers : _giftBp)),
+            Expanded(child: _feedAction(const Icon(Icons.share_outlined,size:20), 'Share', _shareOptions)),
+            IconButton(tooltip: _saved ? 'Remove saved Moment' : 'Save Moment', onPressed: _toggleSave,
+              icon: Icon(_saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded, size:20),
+              constraints: const BoxConstraints(minWidth: 40, minHeight: 44), padding: EdgeInsets.zero),
+          ]),
+        ),
         if (blinkOriginalTrack(widget.moment.musicTrackId) != null)
           Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
             child: TextButton.icon(
@@ -1142,7 +1148,7 @@ class _BlinkMomentCommentsState extends State<_BlinkMomentComments> with Foregro
               width: double.infinity,
               padding: const EdgeInsets.fromLTRB(13, 11, 12, 12),
               decoration: BoxDecoration(
-                color: nested ? const Color(0xFFFFF3EC) : Colors.white,
+                color: nested ? blinkTint(context) : Theme.of(context).colorScheme.surfaceContainerHighest,
                 border: Border.all(color: const Color(0xFFFFE4D7)),
                 borderRadius: const BorderRadius.only(
                   topLeft: Radius.circular(5),
@@ -1176,8 +1182,8 @@ class _BlinkMomentCommentsState extends State<_BlinkMomentComments> with Foregro
                   ]),
                   const SizedBox(height: 5),
                   Text((entry['body'] ?? '').toString(),
-                    style: const TextStyle(fontSize: 13,
-                      height: 1.42, color: BlinkColors.ink)),
+                    style: TextStyle(fontSize: 13,
+                      height: 1.42, color: Theme.of(context).colorScheme.onSurface)),
                 ],
               ),
             ),
@@ -1285,7 +1291,7 @@ class _BlinkMomentCommentsState extends State<_BlinkMomentComments> with Foregro
               margin: const EdgeInsets.symmetric(horizontal: 12),
               padding: const EdgeInsets.symmetric(horizontal: 12),
               decoration: BoxDecoration(
-                color: BlinkColors.orangeSoft,
+                color: blinkTint(context),
                 borderRadius: BorderRadius.circular(13)),
               child: Row(children: [
                 const Icon(Icons.reply_rounded,
@@ -1316,7 +1322,7 @@ class _BlinkMomentCommentsState extends State<_BlinkMomentComments> with Foregro
                   prefixIcon: const Icon(Icons.edit_note_rounded,
                     color: BlinkColors.orangeDark),
                   filled: true,
-                  fillColor: const Color(0xFFFFF3EC)),
+                  fillColor: blinkRaised(context)),
               )),
               const SizedBox(width: 9),
               Material(

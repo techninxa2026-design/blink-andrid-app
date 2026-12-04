@@ -13,6 +13,7 @@ class BlinkReactionDock extends StatefulWidget {
     this.currentReaction,
     this.enabled = true,
     this.allowRemove = false,
+    this.onTap,
   });
 
   final Widget child;
@@ -21,6 +22,8 @@ class BlinkReactionDock extends StatefulWidget {
   final String? currentReaction;
   final bool enabled;
   final bool allowRemove;
+  /// Optional quick-tap action; holding always opens the reaction palette.
+  final VoidCallback? onTap;
 
   @override
   State<BlinkReactionDock> createState() => _BlinkReactionDockState();
@@ -98,9 +101,9 @@ class _BlinkReactionDockState extends State<BlinkReactionDock> {
               height: rect.height,
               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 7),
               decoration: BoxDecoration(
-                color: const Color(0xFF20212D),
+                color: Theme.of(context).colorScheme.surface,
                 borderRadius: BorderRadius.circular(38),
-                border: Border.all(color: const Color(0x80FFFFFF), width: 1),
+                border: Border.all(color: Theme.of(context).colorScheme.outlineVariant, width: 1),
                 boxShadow: const [
                   BoxShadow(color: Color(0x80000000),
                     blurRadius: 25, offset: Offset(0, 11)),
@@ -127,7 +130,7 @@ class _BlinkReactionDockState extends State<BlinkReactionDock> {
                         child: Text(choices[i] == 'remove' ? '✕' : choices[i],
                           textAlign: TextAlign.center,
                           style: TextStyle(fontSize: choices[i] == 'remove'
-                            ? 20 : 27, color: Colors.white)),
+                            ? 20 : math.min(27.0, rect.width / choices.length * .76), color: Theme.of(context).colorScheme.onSurface)),
                       ),
                     )),
                   )),
@@ -168,7 +171,7 @@ class _BlinkReactionDockState extends State<BlinkReactionDock> {
   @override
   Widget build(BuildContext context) => GestureDetector(
     behavior: HitTestBehavior.opaque,
-    onTap: () => _open(),
+    onTap: widget.enabled ? (widget.onTap ?? () => _open()) : null,
     onLongPressStart: (_) => _open(dragging: true),
     onLongPressMoveUpdate: _move,
     onLongPressEnd: (_) => _end(),
