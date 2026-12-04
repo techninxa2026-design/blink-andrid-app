@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../core/live_api.dart';
 import '../core/theme.dart';
+import 'floating_checkin_message.dart';
 
 /// Home prioritizes real community activity, not decorative promotional cards.
 class BlinkCompactHomeHeader extends StatelessWidget {
@@ -68,19 +69,20 @@ class BlinkCompactHomeHeader extends StatelessWidget {
     final owns = items.where((item)=>id.isNotEmpty && field(item,'userId')==id).toList();
     final others = items.where((item)=>id.isEmpty || field(item,'userId')!=id).toList();
     final scale = MediaQuery.textScalerOf(context);
-    final height = 89 + scale.scale(12)*2.7 + scale.scale(11)*1.6;
+    final height = 104 + scale.scale(12)*2.7 + scale.scale(11)*1.6;
     return SizedBox(
       height: height,
       child: ListView(
         key:const ValueKey('blink-home-checkin-strip'),
         scrollDirection:Axis.horizontal,
-        padding:const EdgeInsets.symmetric(horizontal:2),
+        padding:const EdgeInsets.fromLTRB(2, 4, 2, 3),
         children:[
           if(owns.isEmpty)
-            _CheckinBubble(user:viewerProfile, status:'Your Check-in', name:'You',
+            _CheckinBubble(key:const ValueKey('checkin-create'),user:viewerProfile, status:'Your Check-in', name:'You',
               own:true, create:true, onTap:onCreateCheckin),
           for(final item in [...owns,...others])
             _CheckinBubble(
+              key:ValueKey('checkin-${field(item,'userId')}'),
               user:obj(item['user']), status:field(item,'status'), note:field(item,'note'),
               emoji:field(item,'emoji'), name:field(item,'userId')==id?'You':field(item['user'],'name','Blink friend'),
               own:field(item,'userId')==id, online:presence[field(item,'userId')]==true,
@@ -110,7 +112,7 @@ class BlinkHomeAvatar extends StatelessWidget {
 }
 
 class _CheckinBubble extends StatelessWidget {
-  const _CheckinBubble({required this.user, required this.status, required this.name,
+  const _CheckinBubble({super.key,required this.user, required this.status, required this.name,
     required this.onTap, this.note='',this.emoji='',this.own=false,this.create=false,this.online=false});
   final Map<String,dynamic> user;
   final String status,name,note,emoji;
@@ -121,12 +123,15 @@ class _CheckinBubble extends StatelessWidget {
     final scale=MediaQuery.textScalerOf(context);
     final bubbleHeight=scale.scale(12)*2.6+12;
     final message=create?'Create Check-in':note.isNotEmpty?note:status;
+    final avatarKey=field(user,'avatarKey');
+    final avatar=avatarKey.isEmpty?null:NetworkImage(LiveApi.url(avatarKey));
+    final phase=(field(user,'id',name).hashCode % 100) / 100;
     return SizedBox(width:103,child:Semantics(button:true,label:'$name: $status $note',
       child:InkWell(onTap:onTap,borderRadius:BorderRadius.circular(16),
         child:Column(children:[
-          SizedBox(height:bubbleHeight+60, width:99,child:Stack(clipBehavior:Clip.none,
+          SizedBox(height:bubbleHeight+68, width:99,child:Stack(clipBehavior:Clip.none,
             alignment:Alignment.topCenter,children:[
-              Positioned(top:bubbleHeight-7,child:Stack(clipBehavior:Clip.none,children:[
+              Positioned(top:bubbleHeight+1,child:Stack(clipBehavior:Clip.none,children:[
                 Container(padding:const EdgeInsets.all(2),decoration:BoxDecoration(
                   shape:BoxShape.circle,border:Border.all(color:own?colors.primary:colors.outlineVariant)),
                   child:BlinkHomeAvatar(user:user,size:60)),
@@ -137,19 +142,12 @@ class _CheckinBubble extends StatelessWidget {
                     border:Border.all(color:Theme.of(context).scaffoldBackgroundColor,width:2)),
                   child:create?Icon(Icons.add,color:colors.onPrimary,size:15):null)),
               ])),
-              Positioned(top:0,left:1,right:1,child:Container(
+              Positioned(top:8,left:3,right:3,child:BlinkFloatingCheckinMessage(
                 key:ValueKey('checkin-bubble-$name'),
-                height:bubbleHeight,
-                padding:const EdgeInsets.symmetric(horizontal:6,vertical:4),
-                alignment:Alignment.center,
-                decoration:BoxDecoration(color:colors.surfaceContainerHighest,
-                  border:Border.all(color:colors.outlineVariant),
-                  borderRadius:BorderRadius.circular(14)),
-                child:Text(message,maxLines:2,overflow:TextOverflow.ellipsis,
-                  textAlign:TextAlign.center,style:TextStyle(fontSize:12,height:1.15,
-                    color:colors.onSurface,fontWeight:FontWeight.w600)),
+                message:message,height:bubbleHeight,avatar:avatar,
+                animate:!create,phase:phase,
               )),
-              if(!create && emoji.isNotEmpty) Positioned(top:bubbleHeight+32,left:10,
+              if(!create && emoji.isNotEmpty) Positioned(top:bubbleHeight+40,left:10,
                 child:IgnorePointer(child:Container(padding:const EdgeInsets.all(2),
                   decoration:BoxDecoration(color:colors.surface,shape:BoxShape.circle),
                   child:Text(emoji,style:const TextStyle(fontSize:13))))),
