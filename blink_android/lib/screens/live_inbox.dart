@@ -1105,46 +1105,7 @@ class _LiveChatState extends State<LiveChatScreen>
                 icon: Icons.chat_bubble_outline_rounded,
                 mood: BlinkMood.community)
             : _message(obj(messages[messages.length-1-i]))))),
-      SafeArea(top:false,child:Container(
-        margin:const EdgeInsets.fromLTRB(9,7,9,10),
-        padding:const EdgeInsets.fromLTRB(4,5,5,5),
-        decoration:BoxDecoration(
-          color:Theme.of(context).colorScheme.surface,
-          borderRadius:BorderRadius.circular(23),
-          border:Border.all(color:Theme.of(context).colorScheme.outlineVariant),
-          boxShadow:const [BoxShadow(
-            color:Color(0x1ADD6A30),blurRadius:17,offset:Offset(0,-4))]),
-        child:Row(children:[
-          IconButton(tooltip:'Attach',onPressed:busy?null:_upload,
-            icon:const Icon(Icons.add_circle_outline,color:BlinkColors.orange)),
-          IconButton(tooltip:'Voice message',onPressed:busy?null:_voice,
-            icon:const Icon(Icons.mic_none_outlined,color:BlinkColors.orange)),
-          Expanded(child:TextField(controller:input,minLines:1,maxLines:4,
-            decoration:const InputDecoration(
-              hintText:'Message your friend...',
-              isDense:true,
-              contentPadding:EdgeInsets.symmetric(horizontal:10,vertical:12),
-              filled:false,
-              border:InputBorder.none,
-              enabledBorder:InputBorder.none,
-              focusedBorder:InputBorder.none))),
-          ValueListenableBuilder<TextEditingValue>(
-            valueListenable: input,
-            builder: (context, value, _) => AnimatedContainer(
-              duration: BlinkMotion.duration(context, ms: 180),
-              decoration: BoxDecoration(
-                color: busy || value.text.trim().isEmpty
-                  ? const Color(0xFFFFCCB0) : BlinkColors.orange,
-                shape: BoxShape.circle),
-              child: IconButton(
-                tooltip: 'Send',
-                onPressed: busy || value.text.trim().isEmpty ? null : _send,
-                icon: const Icon(Icons.arrow_upward_rounded,
-                  color: Colors.white)),
-            ),
-          ),
-        ]),
-      )),
+      BlinkChatComposer(controller:input,onSend:_send,onAttach:_upload,onVoice:_voice,busy:busy),
     ]),
   );
 }
