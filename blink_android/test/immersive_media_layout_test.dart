@@ -2,6 +2,7 @@ import 'package:blink_android/core/blink_home_api.dart';
 import 'package:blink_android/core/theme.dart';
 import 'package:blink_android/screens/reels.dart';
 import 'package:flutter/material.dart';
+import 'package:blink_android/widgets/blink_reaction_dock.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -40,6 +41,13 @@ void main() {
       expect(find.byKey(const ValueKey('blink-reel-immersive-media')),
           findsOneWidget);
       expect(find.byTooltip('Mute Reel'), findsOneWidget);
+      await tester.tap(find.byTooltip('React to Reel'));
+      await tester.pump();
+      for (final emoji in blinkSocialReactions) {
+        expect(find.text(emoji), findsOneWidget);
+      }
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pump();
       expect(find.text('Read more'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.tap(find.text('Read more'));

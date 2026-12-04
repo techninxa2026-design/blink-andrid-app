@@ -1,7 +1,11 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
-/// Familiar press-hold-and-slide reactions with an accessible tap alternative.
+const blinkSocialReactions = ['👍', '❤️', '🥰', '😂', '😮', '😢', '😡'];
+
+const blinkReactionNames = {'👍':'Like','❤️':'Love','🥰':'Care','😂':'Haha','😮':'Wow','😢':'Sad','😡':'Angry','remove':'Remove reaction'};
+
+/// Familiar tap-to-open and press-hold-and-slide reactions.
 /// Long-press to reveal, glide over an emoji, then release to select it.
 /// Tapping opens the same floating palette so one-handed use works too.
 class BlinkReactionDock extends StatefulWidget {
@@ -13,7 +17,6 @@ class BlinkReactionDock extends StatefulWidget {
     this.currentReaction,
     this.enabled = true,
     this.allowRemove = false,
-    this.onTap,
   });
 
   final Widget child;
@@ -22,8 +25,6 @@ class BlinkReactionDock extends StatefulWidget {
   final String? currentReaction;
   final bool enabled;
   final bool allowRemove;
-  /// Optional quick-tap action; holding always opens the reaction palette.
-  final VoidCallback? onTap;
 
   @override
   State<BlinkReactionDock> createState() => _BlinkReactionDockState();
@@ -75,7 +76,9 @@ class _BlinkReactionDockState extends State<BlinkReactionDock> {
     const height = 64.0;
     final left = (origin.dx + target.size.width / 2 - width / 2)
         .clamp(8.0, math.max(8.0, size.width - width - 8.0)).toDouble();
-    final top = (origin.dy - height - 12)
+    final safeTop = MediaQuery.paddingOf(context).top + 5.0;
+    final preferredTop = origin.dy - height - 12;
+    final top = (preferredTop >= safeTop ? preferredTop : origin.dy + target.size.height + 8)
         .clamp(MediaQuery.paddingOf(context).top + 5.0,
           math.max(MediaQuery.paddingOf(context).top + 5.0,
             size.height - height - MediaQuery.paddingOf(context).bottom - 9.0))
@@ -94,7 +97,7 @@ class _BlinkReactionDockState extends State<BlinkReactionDock> {
         ),
         Positioned(
           left: rect.left, top: rect.top, width: rect.width,
-          height: rect.height + 12,
+          height: rect.height,
           child: Material(
             type: MaterialType.transparency,
             child: Container(
@@ -125,8 +128,8 @@ class _BlinkReactionDockState extends State<BlinkReactionDock> {
                         Transform.scale(scale: scale, child: child),
                       child: Semantics(
                         button: true,
-                        label: choices[i] == 'remove'
-                          ? 'Remove reaction' : 'React ${choices[i]}',
+                        label: blinkReactionNames[choices[i]] ?? 'React ${choices[i]}',
+                        selected: choices[i] == widget.currentReaction,
                         child: Text(choices[i] == 'remove' ? '✕' : choices[i],
                           textAlign: TextAlign.center,
                           style: TextStyle(fontSize: choices[i] == 'remove'
@@ -150,7 +153,7 @@ class _BlinkReactionDockState extends State<BlinkReactionDock> {
     int hovered = -1;
     if (pos.dy >= r.top - 30 && pos.dy <= r.bottom + 27 &&
         pos.dx >= r.left && pos.dx <= r.right) {
-      hovered = ((pos.dx - r.left) / (r.width / _choices.length))
+      hovered = ((pos.dx - r.left - 8) / ((r.width - 16) / _choices.length))
         .floor().clamp(0, _choices.length - 1);
     }
     if (hovered != _highlighted) {
@@ -164,17 +167,19 @@ class _BlinkReactionDockState extends State<BlinkReactionDock> {
     if (_dragging && _highlighted >= 0) {
       _choose(_choices[_highlighted]);
     } else {
-      _hide();
+      // Holding and releasing without sliding leaves the choices visible.
+      _dragging = false;
     }
   }
 
   @override
   Widget build(BuildContext context) => GestureDetector(
     behavior: HitTestBehavior.opaque,
-    onTap: widget.enabled ? (widget.onTap ?? () => _open()) : null,
-    onLongPressStart: (_) => _open(dragging: true),
-    onLongPressMoveUpdate: _move,
-    onLongPressEnd: (_) => _end(),
+    onTap: widget.enabled ? () => _open() : null,
+    onLongPressStart: widget.enabled ? (_) => _open(dragging: true) : null,
+    onLongPressMoveUpdate: widget.enabled ? _move : null,
+    onLongPressCancel: _hide,
+    onLongPressEnd: widget.enabled ? (_) => _end() : null,
     child: widget.child,
   );
 }

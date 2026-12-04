@@ -27,15 +27,20 @@ void main() {
     }
   }
 
-  testWidgets('Moment dock quick tap and long press use a single control', (tester) async {
+  testWidgets('Moment dock opens on tap without submitting and supports hold-slide', (tester) async {
     String? chosen;
     await tester.pumpWidget(MaterialApp(home:Scaffold(body:Center(
       child:BlinkReactionDock(reactions:const ['👍','❤️','🥰','😂','😮','😢','😡'],
-        onTap:()=>chosen='👍',onSelected:(emoji)=>chosen=emoji,
+        onSelected:(emoji)=>chosen=emoji,
         child:const SizedBox(width:60,height:50,child:Icon(Icons.thumb_up_outlined))),
     ))));
     await tester.tap(find.byIcon(Icons.thumb_up_outlined));
-    expect(chosen,'👍');
+    await tester.pumpAndSettle();
+    expect(chosen,isNull);
+    expect(find.text('❤️'),findsOneWidget);
+    await tester.tap(find.text('😡'));
+    await tester.pumpAndSettle();
+    expect(chosen,'😡');
     final gesture=await tester.startGesture(tester.getCenter(find.byIcon(Icons.thumb_up_outlined)));
     await tester.pump(const Duration(milliseconds:700));
     expect(find.text('❤️'),findsOneWidget);

@@ -119,18 +119,6 @@ class _BlinkLiveMomentCardState extends State<BlinkLiveMomentCard>
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value ? 'Saved on this device' : 'Removed from saved items')));
   }
 
-  static const _momentReactions = ['👍', '❤️', '🥰', '😂', '😮', '😢', '😡'];
-
-  Future<void> _quickReact() async {
-    if (_busy) return;
-    // A quick tap toggles the default Like, or removes the existing reaction.
-    // The server uses the same emoji to remove and a different one to replace.
-    if (_activity == null) await _loadActivity();
-    if (!mounted || _busy) return;
-    final current = (_activity?['myReaction'] ?? '').toString();
-    await _applyReaction(current.isEmpty ? '👍' : current);
-  }
-
   /// Double tapping any Moment media gives ❤️, never toggles it OFF.
   /// The single React control displays the result of the gesture.
   Future<void> _doubleTapLove() async {
@@ -221,9 +209,11 @@ class _BlinkLiveMomentCardState extends State<BlinkLiveMomentCard>
 
   Future<void> _applyReaction(String selected) async {
     if (_busy || !mounted) return;
+    final emoji = selected == 'remove' ? (_activity?['myReaction'] ?? '').toString() : selected;
+    if (emoji.isEmpty) return;
     setState(() => _busy = true);
     try {
-      await BlinkHomeApi.react(widget.moment.id, selected);
+      await BlinkHomeApi.react(widget.moment.id, emoji);
       await _loadActivity();
     } catch (e) {
       _notify(BlinkHomeApi.momentActionError(e));
@@ -838,9 +828,9 @@ class _BlinkLiveMomentCardState extends State<BlinkLiveMomentCard>
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
                       BlinkReactionDock(
                         enabled: !_busy,
-                        reactions: _momentReactions,
+                        reactions: blinkSocialReactions,
+                        allowRemove: true,
                         currentReaction: myReaction,
-                        onTap: _quickReact,
                         onSelected: _applyReaction,
                         child: _actionTile(
                           tileKey: _likeActionKey,
@@ -848,7 +838,7 @@ class _BlinkLiveMomentCardState extends State<BlinkLiveMomentCard>
                             ? const Icon(Icons.thumb_up_outlined, color: Colors.white, size: 23)
                             : Text(myReaction, style: const TextStyle(fontSize: 23)),
                           label: reactions == '0' ? 'React' : reactions,
-                          tooltip: 'React to Moment · hold for more',
+                          tooltip: 'React to Moment',
                           onPressed: null,
                           accent: const Color(0xFFFFD08B),
                         ),
@@ -1039,9 +1029,9 @@ class _BlinkLiveMomentCardState extends State<BlinkLiveMomentCard>
           child: Row(children: [
             Expanded(child: BlinkReactionDock(
               enabled: !_busy,
-              reactions: _momentReactions,
+              reactions: blinkSocialReactions,
+                        allowRemove: true,
               currentReaction: reaction,
-              onTap: _quickReact,
               onSelected: _applyReaction,
               child: _feedAction(
                 reaction.isEmpty ? const Icon(Icons.thumb_up_outlined, size: 20)

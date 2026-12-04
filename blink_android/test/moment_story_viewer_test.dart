@@ -98,7 +98,14 @@ void main() {
         expect(find.byTooltip('Comments'), findsOneWidget);
         expect(find.byTooltip('Give Blink Points'), findsOneWidget);
         expect(find.byTooltip('Share'), findsOneWidget);
-        expect(find.byTooltip('React to Moment · hold for more'), findsOneWidget);
+        expect(find.byTooltip('React to Moment'), findsOneWidget);
+        await tester.tap(find.byTooltip('React to Moment'));
+        await tester.pump(const Duration(milliseconds: 200));
+        for (final emoji in blinkSocialReactions) {
+          expect(find.text(emoji), findsOneWidget);
+        }
+        await tester.tapAt(const Offset(10, 10));
+        await tester.pump();
         expect(find.byTooltip('Close Moments'), findsOneWidget);
         final viewer = tester.widget<PageView>(
           find.byKey(const ValueKey('blink-moment-story-viewer')));

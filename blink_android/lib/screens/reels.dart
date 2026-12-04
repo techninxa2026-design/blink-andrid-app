@@ -467,7 +467,7 @@ class _ReelFullScreenState extends State<ReelFullScreen>
 
   // Visually quiet, but with reliable 52px touch targets and no tiny hitbox.
   Widget _action(IconData icon, String text, VoidCallback? handler,
-      {Color color = Colors.white}) => Padding(
+      {Color color = Colors.white, String? emoji}) => Padding(
     padding: const EdgeInsets.only(bottom: 11),
     child: Material(
       color: Colors.transparent,
@@ -485,7 +485,9 @@ class _ReelFullScreenState extends State<ReelFullScreen>
                   color: const Color(0x91171522),
                   shape: BoxShape.circle,
                   border: Border.all(color: const Color(0x86FFFFFF))),
-                child: Icon(icon, color: color, size: 23)))),
+                child: emoji != null && emoji.isNotEmpty
+                  ? Text(emoji, style: const TextStyle(fontSize: 23))
+                  : Icon(icon, color: color, size: 23)))),
             Text(text, maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
@@ -570,18 +572,15 @@ class _ReelFullScreenState extends State<ReelFullScreen>
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   BlinkReactionDock(
                     enabled: !_busy,
-                    reactions: const ['❤️', '😍', '😂', '😮', '😢', '🔥', '👍'],
+                    reactions: blinkSocialReactions,
                     currentReaction: _reaction,
                     allowRemove: true,
                     onSelected: _setReelReaction,
-                    child: _action(
-                      _reaction != null && _reaction!.isNotEmpty
-                        ? Icons.favorite_rounded
-                        : Icons.favorite_border_rounded,
-                      '$_reactionCount', null,
-                      color: _reaction != null && _reaction!.isNotEmpty
-                        ? const Color(0xFFFF4565) : Colors.white,
-                    ),
+                    child: Tooltip(message: 'React to Reel', child: _action(
+                      Icons.thumb_up_outlined,
+                      _reactionCount == 0 ? 'React' : '$_reactionCount', null,
+                      emoji: _reaction,
+                    )),
                   ),
                   _action(Icons.mode_comment_outlined,
                     '$_commentCount', _comments),
