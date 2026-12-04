@@ -1,5 +1,6 @@
 import '../core/foreground_sync.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../widgets/ui.dart';
 import '../widgets/blink_motion.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -163,25 +164,45 @@ class _IrlState extends State<FullIrlScreen> with ForegroundSync<FullIrlScreen> 
     try{await LiveApi.call('DELETE','/irl/plans/'+Uri.encodeComponent(id));_load();}
     catch(e){if(mounted)liveNotice(context,e.toString());}
   }
-  Future<void> _setLocation(String id,Map<String,dynamic> plan)async{
-    final place=TextEditingController(text:field(plan,'place'));
-    final url=TextEditingController(text:field(plan,'meetupUrl'));
-    final data=await showDialog<Map<String,String>>(context:context,builder:(ctx)=>AlertDialog(
-      title:const Text('Set protected meetup location'),
-      content:Column(mainAxisSize:MainAxisSize.min,children:[
-        TextField(controller:place,maxLength:180,
-          decoration:const InputDecoration(labelText:'Meetup place')),
-        TextField(controller:url,maxLength:2048,
-          decoration:const InputDecoration(labelText:'Google Maps HTTPS link')),
-        const Text('Only approved attendees can see the meetup link.'),
-      ]),
-      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel')),
-        FilledButton(onPressed:()=>Navigator.pop(ctx,{
-          'place':place.text.trim(),'meetupUrl':url.text.trim(),
-        }),child:const Text('Save'))]));
-    place.dispose();url.dispose();if(data==null)return;
-    try{await LiveApi.call('PATCH','/irl/plans/'+Uri.encodeComponent(id)+'/location',data);_load();}
-    catch(e){if(mounted)liveNotice(context,e.toString());}
+  Future<void> _setLocation(String id,Map<String,dynamic> plan) async {
+    final place = TextEditingController(text: field(plan,'place'));
+    final url = TextEditingController(text: field(plan,'meetupUrl'));
+    final data = await showDialog<Map<String,String>>(context: context, builder: (ctx) =>
+      StatefulBuilder(builder: (ctx, update) => AlertDialog(
+        title: const Text('Meetup location'),
+        content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: place, maxLength: 180, onChanged: (_) => update(() {}),
+            decoration: const InputDecoration(labelText: 'Place name', prefixIcon: Icon(Icons.place_outlined))),
+          TextField(controller: url, keyboardType: TextInputType.url, onChanged: (_) => update(() {}),
+            decoration: InputDecoration(labelText: 'Google Maps link', hintText: 'https://maps.app.goo.gl/...',
+              suffixIcon: IconButton(tooltip: 'Paste link', icon: const Icon(Icons.content_paste),
+                onPressed: () async {
+                  final clip = await Clipboard.getData(Clipboard.kTextPlain);
+                  if (ctx.mounted && clip?.text != null) update(() => url.text = clip!.text!.trim());
+                }))),
+          TextButton.icon(icon: const Icon(Icons.map_outlined), label: const Text('Find on Google Maps'),
+            onPressed: () => _openMaps(Uri.https('www.google.com', '/maps/search/', {
+              'api': '1', 'query': place.text.trim().isEmpty ? 'nearby' : place.text.trim(),
+            }).toString())),
+          TextButton(onPressed: place.text.trim().isEmpty ? null : () => update(() {
+            url.text = Uri.https('www.google.com', '/maps/search/', {'api':'1','query':place.text.trim()}).toString();
+          }), child: const Text('Use place search link')),
+          const Text('For an exact pin, paste the link shared from Google Maps. Only approved attendees can see the link.'),
+        ])),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          FilledButton(onPressed: place.text.trim().isEmpty || url.text.trim().isEmpty ? null : () =>
+            Navigator.pop(ctx, {'place':place.text.trim(),'meetupUrl':url.text.trim()}),
+            child: const Text('Save location')),
+        ],
+      )));
+    place.dispose(); url.dispose();
+    if (data == null || !mounted) return;
+    try {
+      await LiveApi.call('PATCH','/irl/plans/'+Uri.encodeComponent(id)+'/location',data);
+      await _load();
+      if (mounted) liveNotice(context,'Meetup location saved.');
+    } catch(e) { if(mounted) liveNotice(context,e.toString()); }
   }
   Future<void> _invite(String planId,String userId)async{
     try{

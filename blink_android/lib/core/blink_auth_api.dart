@@ -42,6 +42,9 @@ class BlinkAuthApi {
 
   static const _tokenKey = 'blink_access_token';
   static const _userKey = 'blink_user';
+  static const _refreshKey = 'blink_refresh_token';
+  static Future<String?>? _renewing;
+  static int _sessionGeneration = 0;
 
   static const _timeout = Duration(seconds: 20);
 
@@ -245,6 +248,13 @@ class BlinkAuthApi {
     }
 
     try {
+      ++_sessionGeneration;
+      final refresh = result.body['refreshToken'];
+      if (refresh is String && refresh.isNotEmpty) {
+        await _storage.write(key: _refreshKey, value: refresh);
+      } else {
+        await _storage.delete(key: _refreshKey);
+      }
       await _storage.write(
         key: _tokenKey,
         value: token,
@@ -303,7 +313,7 @@ class BlinkAuthApi {
 
       return user;
     } on BlinkAuthException catch (error) {
-      if (error.statusCode == 401) {
+      if (error.statusCode == 401 && await _storage.read(key: _tokenKey) == token) {
         // JWT expired, invalid or signed with an old secret.
         await logout();
         return null;
@@ -334,8 +344,42 @@ class BlinkAuthApi {
     await logout();
   }
 
+  static bool _expiresSoon(String token) {
+    try {
+      final claims = jsonDecode(utf8.decode(base64Url.decode(base64Url.normalize(token.split('.')[1])))) as Map;
+      final exp = claims['exp'] as num;
+      return exp * 1000 <= DateTime.now().millisecondsSinceEpoch + 60000;
+    } catch (_) { return false; }
+  }
+
   static Future<String?> getToken() async {
-    return _storage.read(key: _tokenKey);
+    final token = await _storage.read(key: _tokenKey);
+    if (token == null || !_expiresSoon(token)) return token;
+    final refresh = await _storage.read(key: _refreshKey);
+    if (refresh == null || refresh.isEmpty) return token;
+    if (_renewing != null) return _renewing!;
+    final generation = _sessionGeneration;
+    final pending = _renew(refresh, generation);
+    _renewing = pending;
+    try { return await pending; }
+    finally { if (identical(_renewing, pending)) _renewing = null; }
+  }
+
+  static Future<String?> _renew(String refresh, int generation) async {
+    try {
+      final result = await _request('POST', '/auth/refresh', data: {'refreshToken': refresh});
+      final token = result.body['accessToken'];
+      if (token is! String || token.isEmpty) throw const BlinkAuthException('Invalid session renewal response.');
+      if (generation != _sessionGeneration) return null;
+      await _storage.write(key: _tokenKey, value: token);
+      return generation == _sessionGeneration ? token : null;
+    } on BlinkAuthException catch (error) {
+      if (error.statusCode == 401 && generation == _sessionGeneration) {
+        await logout();
+        return null;
+      }
+      rethrow;
+    }
   }
 
   static Future<Map<String, String>> authHeaders() async {
@@ -377,6 +421,9 @@ class BlinkAuthApi {
   // -------------------------------------------------
 
   static Future<void> logout() async {
+    ++_sessionGeneration;
+    _renewing = null;
+    await _storage.delete(key: _refreshKey);
     await _storage.delete(key: _tokenKey);
     await _storage.delete(key: _userKey);
   }

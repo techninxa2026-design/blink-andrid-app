@@ -8,6 +8,7 @@ mixin ForegroundSync<T extends StatefulWidget> on State<T> {
   bool _blinkSyncBusy = false;
   bool _blinkWasVisible = false;
   Future<void> refreshFromServer();
+  int get syncIntervalSeconds => 6;
 
   @override
   void initState() {
@@ -19,8 +20,8 @@ mixin ForegroundSync<T extends StatefulWidget> on State<T> {
       if (!visible) { _blinkWasVisible = false; return; }
       final justVisible = !_blinkWasVisible;
       _blinkWasVisible = true;
-      // One refresh on return and every ~12 seconds while visible.
-      if (justVisible || _blinkSyncTimer!.tick % 6 == 0) {
+      // One refresh on return and at the configured interval while visible.
+      if (justVisible || _blinkSyncTimer!.tick % (syncIntervalSeconds ~/ 2).clamp(1, 60) == 0) {
         unawaited(_blinkRefresh());
       }
     });

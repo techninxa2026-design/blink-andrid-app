@@ -607,8 +607,16 @@ class _BlinkRealCaptureScreenState extends State<BlinkRealCaptureScreen> with Wi
           if (mounted) setState(() => _recording = true);
         }
       } else {
-        final photo = await camera.takePicture();
-        await _selectFile(photo, video: false);
+        // Freeze the physical device orientation at the shutter instant.
+        await camera.lockCaptureOrientation(camera.value.deviceOrientation);
+        try {
+          final photo = await camera.takePicture();
+          await _selectFile(photo, video: false);
+        } finally {
+          if (identical(_camera, camera) && camera.value.isInitialized) {
+            await camera.unlockCaptureOrientation();
+          }
+        }
       }
     } catch (e) {
       if (mounted) setState(() => _recording = false);

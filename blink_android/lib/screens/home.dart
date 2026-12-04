@@ -1,6 +1,7 @@
 import '../core/foreground_sync.dart';
 
 import 'dart:async';
+import '../core/live_api.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -206,7 +207,7 @@ class _BlinkMomentsFeedState extends State<_BlinkMomentsFeed>
 
   int _offset = 0;
   int _requestVersion = 0;
-  int _checkinCount = 0;
+  List<dynamic> _checkins = [];
   int _serverCount = 0;
 
   @override
@@ -285,14 +286,14 @@ class _BlinkMomentsFeedState extends State<_BlinkMomentsFeed>
 
   Future<void> _loadCheckins(int requestVersion) async {
     try {
-      final count = await BlinkHomeApi.activeCheckinsCount();
+      final rows = arr(await LiveApi.call('GET', '/checkins'));
 
       if (!mounted || requestVersion != _requestVersion) {
         return;
       }
 
       setState(() {
-        _checkinCount = count;
+        _checkins = rows;
       });
     } catch (error) {
       if (kDebugMode) {
@@ -620,7 +621,36 @@ class _BlinkMomentsFeedState extends State<_BlinkMomentsFeed>
   Widget _buildHeader() {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       if (widget.showCheckins)
-        BlinkHomeCheckins(activeCount: _checkinCount),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Expanded(child: Text('Check-ins', style: Theme.of(context).textTheme.titleLarge)),
+              TextButton.icon(onPressed: () => go(context, '/checkin/create'),
+                icon: const Icon(Icons.add, size: 18), label: const Text('Write note')),
+            ]),
+            if (_checkins.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 8),
+              child: Text('No active Check-ins from your connections.')),
+            ..._checkins.map((raw) {
+              final item = obj(raw);
+              final own = field(item, 'userId') == _viewerId;
+              return Card(
+                margin: const EdgeInsets.only(bottom: 7),
+                child: ListTile(
+                  leading: liveAvatar(item['user'], radius: 21),
+                  title: Text(own ? 'You' : field(item['user'], 'name', 'Blink friend'),
+                    style: const TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('${field(item, 'emoji')} ${field(item, 'status')}'),
+                    if (field(item, 'note').isNotEmpty) Text(field(item, 'note')),
+                  ]),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => go(context, own ? '/checkin/create' : '/checkins'),
+                ),
+              );
+            }),
+          ]),
+        ),
       BlinkReveal(child: Container(
         margin: EdgeInsets.fromLTRB(13, widget.showCheckins ? 8 : 12,
           13, widget.showCheckins ? 7 : 12),

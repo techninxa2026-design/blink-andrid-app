@@ -91,6 +91,7 @@ class _BlinkProtectedState extends State<BlinkProtected>
   BlinkAuthApi.currentUser();
 
   bool _redirecting = false;
+  bool _verified = false;
 
   @override
   void initState() {
@@ -106,7 +107,7 @@ class _BlinkProtectedState extends State<BlinkProtected>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
+    if (state == AppLifecycleState.resumed && ModalRoute.of(context)?.isCurrent == true) {
       _retry();
     }
   }
@@ -138,10 +139,11 @@ class _BlinkProtectedState extends State<BlinkProtected>
       future: _session,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
-          return const _AuthLoading();
+          return _verified ? widget.child : const _AuthLoading();
         }
 
         if (snapshot.hasError) {
+          if (_verified) return widget.child;
           return _AuthConnectionError(
             onRetry: _retry,
             onSignIn: () async {
@@ -164,6 +166,7 @@ class _BlinkProtectedState extends State<BlinkProtected>
 
         // Valid session verified by NestJS.
         // Only now display the requested page.
+        _verified = true;
         return widget.child;
       },
     );
