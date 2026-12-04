@@ -799,7 +799,7 @@ class _ProfileMediaTile extends StatelessWidget {
     color: BlinkColors.orangeSoft,
     borderRadius: BorderRadius.circular(13),
     child: InkWell(
-      onTap: onTap,
+      onTap: !video && url!=null && url!.isNotEmpty ? ()=>showBlinkImage(context,NetworkImage(url!)) : onTap,
       child: Stack(fit: StackFit.expand, children: [
         if (url != null && url!.isNotEmpty)
           Image.network(url!, fit: BoxFit.cover,

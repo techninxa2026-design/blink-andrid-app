@@ -983,6 +983,20 @@ class _LiveChatState extends State<LiveChatScreen>
     final reel=_reelId(field(m,'body'));
     final removed=m['unsentAt']!=null;
     return BlinkChatBubble(mine:own,time:blinkChatTime(context,field(m,'createdAt')),
+      sender:conversation['isGroup']==true?field(m['sender'],'name'):'',
+      trailing: removed?null:PopupMenuButton<String>(tooltip:'Message actions',
+              icon:const Icon(Icons.more_horiz,size:17),
+              padding:EdgeInsets.zero, constraints:const BoxConstraints(minWidth:30,minHeight:24),
+              onSelected:(action)=> action=='react' ? _action('POST','/inbox/messages/'+Uri.encodeComponent(field(m,'id'))+'/reaction',{'emoji':'❤️'}) : _messageAction(action,m),
+              itemBuilder:(_)=>[
+                const PopupMenuItem(value:'reply',child:Text('Reply')),
+                const PopupMenuItem(value:'forward',child:Text('Forward')),
+                const PopupMenuItem(value:'pin',child:Text('Pin')),
+                if(own)const PopupMenuItem(value:'edit',child:Text('Edit')),
+                if(own)const PopupMenuItem(value:'unsend',child:Text('Unsend')),
+                const PopupMenuItem(value:'hide',child:Text('Hide')),
+                const PopupMenuItem(value:'react',child:Text('React ❤️')),
+              ] ),
       child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
           if(removed)const Text('Message removed',style:TextStyle(fontStyle:FontStyle.italic))
           else if(reel!=null)InkWell(
@@ -999,19 +1013,6 @@ class _LiveChatState extends State<LiveChatScreen>
           else if(m['mediaKey']!=null)
             _attachment(m)
           else Text(field(m,'body')),
-          if(!removed) Align(alignment:Alignment.centerRight,child:PopupMenuButton<String>(tooltip:'Message actions',
-              icon:const Icon(Icons.more_horiz,size:17),
-              padding:EdgeInsets.zero, constraints:const BoxConstraints(minWidth:30,minHeight:24),
-              onSelected:(action)=> action=='react' ? _action('POST','/inbox/messages/'+Uri.encodeComponent(field(m,'id'))+'/reaction',{'emoji':'❤️'}) : _messageAction(action,m),
-              itemBuilder:(_)=>[
-                const PopupMenuItem(value:'reply',child:Text('Reply')),
-                const PopupMenuItem(value:'forward',child:Text('Forward')),
-                const PopupMenuItem(value:'pin',child:Text('Pin')),
-                if(own)const PopupMenuItem(value:'edit',child:Text('Edit')),
-                if(own)const PopupMenuItem(value:'unsend',child:Text('Unsend')),
-                const PopupMenuItem(value:'hide',child:Text('Hide')),
-                const PopupMenuItem(value:'react',child:Text('React ❤️')),
-              ])),
         ]),
     );
   }

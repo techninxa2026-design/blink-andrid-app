@@ -563,7 +563,7 @@ class _FullExchangeThreadState extends State<FullExchangeThread> with Foreground
     try {
       XFile? picked;
       if(choice=='file'){
-        final result=await FilePicker.platform.pickFiles(allowMultiple:false);
+        final result=await FilePicker.pickFiles(allowMultiple:false);
         final file=result?.files.single;
         if(file?.path!=null)picked=XFile(file!.path!,name:file.name);
       } else {picked=await ImagePicker().pickImage(source:choice=='camera'?ImageSource.camera:ImageSource.gallery);}

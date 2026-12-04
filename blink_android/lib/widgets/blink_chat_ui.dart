@@ -2,11 +2,12 @@ import 'package:flutter/material.dart';
 import '../core/theme.dart';
 
 class BlinkChatBubble extends StatelessWidget {
-  const BlinkChatBubble({super.key,required this.mine,required this.child,this.sender='',this.time='',this.onLongPress});
+  const BlinkChatBubble({super.key,required this.mine,required this.child,this.sender='',this.time='',this.onLongPress,this.trailing});
   final bool mine;
   final Widget child;
   final String sender,time;
   final VoidCallback? onLongPress;
+  final Widget? trailing;
   @override Widget build(BuildContext context) {
     final c=Theme.of(context).colorScheme;
     return Align(alignment:mine?Alignment.centerRight:Alignment.centerLeft,
@@ -21,8 +22,10 @@ class BlinkChatBubble extends StatelessWidget {
           if(!mine && sender.isNotEmpty)Padding(padding:const EdgeInsets.only(bottom:4),
             child:Text(sender,style:TextStyle(color:c.primary,fontSize:11.5,fontWeight:FontWeight.w700))),
           DefaultTextStyle.merge(style:TextStyle(fontSize:14.5,height:1.35,color:c.onSurface),child:child),
-          if(time.isNotEmpty)Padding(padding:const EdgeInsets.only(top:5),child:Text(time,
-            style:TextStyle(fontSize:10,color:c.onSurfaceVariant))),
+          if(time.isNotEmpty||trailing!=null)Padding(padding:const EdgeInsets.only(top:3),child:Row(mainAxisSize:MainAxisSize.min,children:[
+            if(time.isNotEmpty)Text(time,style:TextStyle(fontSize:10,color:c.onSurfaceVariant)),
+            if(trailing!=null)...[const SizedBox(width:4),trailing!],
+          ])),
         ]),
       )),
     );

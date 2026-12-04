@@ -1,3 +1,4 @@
+import '../widgets/blink_image_preview.dart';
 import '../core/foreground_sync.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -526,17 +527,7 @@ class _BlinkLiveMomentCardState extends State<BlinkLiveMomentCard>
         ),
       ));
     } else {
-      await Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => Scaffold(
-          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-           appBar: AppBar(backgroundColor: Theme.of(context).colorScheme.surface, foregroundColor: BlinkColors.orangeDark),
-          body: Center(child: InteractiveViewer(child: Image.network(
-            BlinkHomeApi.mediaUrl(widget.moment.mediaUrl),
-            errorBuilder: (_, __, ___) => const Text(
-              'Could not display this image', style: TextStyle(color: BlinkColors.muted)),
-          ))),
-        ),
-      ));
+      await showBlinkImage(context, NetworkImage(BlinkHomeApi.mediaUrl(widget.moment.mediaUrl)));
     }
     if (mounted) setState(() {});
   }
@@ -698,13 +689,13 @@ class _BlinkLiveMomentCardState extends State<BlinkLiveMomentCard>
         ),
       ),
       // The PageView still owns vertical navigation. A single tap on an
-      // image toggles the controls for distraction-free viewing.
+      // image opens a zoomable preview; double tap still reacts.
       Positioned.fill(child: GestureDetector(
         key: const ValueKey('blink-moment-immersive-media'),
         behavior: HitTestBehavior.translucent,
         onTap: widget.moment.mediaType == 'video'
           ? _togglePlayback
-          : () => setState(() => _chromeVisible = !_chromeVisible),
+          : _openMedia,
         onDoubleTapDown: (details) => _loveTapPoint = details.localPosition,
         onDoubleTap: _doubleTapLove,
       )),
