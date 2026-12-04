@@ -16,6 +16,7 @@ import '../widgets/blink_motion.dart';
 import '../widgets/home_navigation.dart';
 import '../widgets/blink_full_drawer.dart';
 import '../widgets/compact_home_header.dart';
+import '../widgets/checkin_detail.dart';
 
 import 'blink_moment_story_gallery.dart';
 import 'blink_real_capture.dart';
@@ -78,8 +79,46 @@ class _MomentBatch {
 // HOME SCREEN
 // ============================================================
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  Map<String,dynamic> _profile = {};
+  bool _verifiedProfile = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_loadCachedProfile());
+  }
+
+  Future<void> _loadCachedProfile() async {
+    try {
+      final cached = await BlinkAuthApi.cachedUser();
+      if (mounted && !_verifiedProfile && cached != null) {
+        setState(() => _profile = cached);
+      }
+    } catch (_) {}
+  }
+
+  void _updateProfile(Map<String,dynamic> profile) {
+    if (!mounted) return;
+    _verifiedProfile = true;
+    setState(() => _profile = profile);
+  }
+
+  Future<void> _openProfile() async {
+    await Navigator.of(context).pushNamed('/profile');
+    if (!mounted) return;
+    try {
+      final profile = await BlinkAuthApi.currentUser();
+      if (profile != null) _updateProfile(profile);
+    } catch (_) {}
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -119,17 +158,17 @@ class HomeScreen extends StatelessWidget {
           IconButton(
             key: const ValueKey('blink-home-profile'),
             tooltip: 'My profile',
-            onPressed: () => go(context, '/profile'),
-            icon: CircleAvatar(radius: 17, backgroundColor: blinkTint(context),
-              child: Icon(Icons.person_outline_rounded, size: 21,
-                color: Theme.of(context).colorScheme.primary)),
+            onPressed: _openProfile,
+            icon: BlinkHomeAvatar(user: _profile, size: 34),
           ),
           const SizedBox(width: 4),
         ],
       ),
 
-      body: const _BlinkMomentsFeed(
+      body: _BlinkMomentsFeed(
         showCheckins: true,
+        viewerProfile: _profile,
+        onProfileLoaded: _updateProfile,
       ),
 
       bottomNavigationBar: const BlinkBottomBar(
@@ -188,8 +227,12 @@ class _BlinkMomentsFeed extends StatefulWidget {
   const _BlinkMomentsFeed({
     this.showCheckins = false,
     this.initialMine = false,
+    this.viewerProfile = const {},
+    this.onProfileLoaded,
   });
 
+  final Map<String,dynamic> viewerProfile;
+  final ValueChanged<Map<String,dynamic>>? onProfileLoaded;
   final bool showCheckins;
   final bool initialMine;
 
@@ -218,6 +261,9 @@ class _BlinkMomentsFeedState extends State<_BlinkMomentsFeed>
   int _offset = 0;
   int _requestVersion = 0;
   List<dynamic> _checkins = [];
+  Map<String,bool> _checkinPresence = {};
+  int _checkinGeneration = 0;
+  DateTime? _lastPresenceRequest;
   int _serverCount = 0;
 
   @override
@@ -295,20 +341,35 @@ class _BlinkMomentsFeedState extends State<_BlinkMomentsFeed>
   // ==========================================================
 
   Future<void> _loadCheckins(int requestVersion) async {
+    final generation = ++_checkinGeneration;
+    // Presence is optional and must never delay or block the check-in feed.
+    final now = DateTime.now();
+    if (_lastPresenceRequest == null ||
+        now.difference(_lastPresenceRequest!) >= const Duration(seconds: 25)) {
+      _lastPresenceRequest = now;
+      unawaited(_loadCheckinPresence());
+    }
     try {
       final rows = arr(await LiveApi.call('GET', '/checkins'));
-
-      if (!mounted || requestVersion != _requestVersion) {
-        return;
-      }
-
-      setState(() {
-        _checkins = rows;
-      });
+      if (!mounted || requestVersion != _requestVersion ||
+          generation != _checkinGeneration) return;
+      setState(() => _checkins = rows);
     } catch (error) {
-      if (kDebugMode) {
-        debugPrint('[Blink Check-Ins] $error');
-      }
+      if (kDebugMode) debugPrint('[Blink Check-Ins] $error');
+    }
+  }
+
+  Future<void> _loadCheckinPresence() async {
+    try {
+      final rows = arr(await LiveApi.call('GET', '/inbox/presence'));
+      final statuses = <String,bool>{
+        for (final row in rows)
+          if (field(row,'userId').isNotEmpty)
+            field(row,'userId'): obj(row)['online'] == true,
+      };
+      if (mounted) setState(() => _checkinPresence = statuses);
+    } catch (_) {
+      if (mounted) setState(() => _checkinPresence = {});
     }
   }
 
@@ -475,7 +536,6 @@ class _BlinkMomentsFeedState extends State<_BlinkMomentsFeed>
       _items = <BlinkMoment>[];
       _seenIds.clear();
 
-      _viewerId = '';
       _offset = 0;
       _serverCount = 0;
     });
@@ -504,6 +564,9 @@ class _BlinkMomentsFeedState extends State<_BlinkMomentsFeed>
           'Cannot identify the logged-in Blink user.',
         );
       }
+
+      setState(() => _viewerId = viewerId);
+      widget.onProfileLoaded?.call(user);
 
       final result = await _fetchBatch(
         mine: mine,
@@ -638,8 +701,20 @@ class _BlinkMomentsFeedState extends State<_BlinkMomentsFeed>
       loading: _loading,
       onCreate: () => go(context, '/capture'),
       onReels: () => go(context, '/reels'),
-      onNote: () => go(context, '/checkin/create'),
-      onCheckin: (own) => go(context, own ? '/checkin/create' : '/checkins'),
+      viewerProfile: widget.viewerProfile,
+      presence: _checkinPresence,
+      onCreateCheckin: () async {
+        await Navigator.of(context).pushNamed('/checkin/create');
+        if (mounted) await _loadCheckins(_requestVersion);
+      },
+      onCheckin: (item) async {
+        if (field(item,'userId') == _viewerId) {
+          await Navigator.of(context).pushNamed('/checkin/create');
+          if (mounted) await _loadCheckins(_requestVersion);
+        } else {
+          await showBlinkCheckin(context, item, _viewerId);
+        }
+      },
       onRefresh: _refresh,
       onFeedChanged: _changeFeed,
     );

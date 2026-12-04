@@ -25,7 +25,7 @@ void main() {
         tester.view.devicePixelRatio=1;
         addTearDown((){tester.view.resetPhysicalSize();tester.view.resetDevicePixelRatio();});
         int? selected;
-        bool? own;
+        String? tapped;
         var creates=0;
         await tester.pumpWidget(MaterialApp(theme:theme,home:Scaffold(body:SingleChildScrollView(
           child:BlinkCompactHomeHeader(showCheckins:true,viewerId:'me',mine:false,loading:false,
@@ -33,8 +33,8 @@ void main() {
               {'userId':'me','user':{'name':'My name'},'status':'Working','emoji':'💻','note':'Today is busy'},
               {'userId':'other','user':{'name':'Another friend'},'status':'Enjoying the day','emoji':'😊','note':'A real update'},
             ],
-            onCreate:()=>creates++,onReels:(){},onNote:(){},onRefresh:(){},
-            onFeedChanged:(i)=>selected=i,onCheckin:(value)=>own=value),
+            onCreate:()=>creates++,onReels:(){},onCreateCheckin:(){},onRefresh:(){},
+            onFeedChanged:(i)=>selected=i,onCheckin:(value)=>tapped=value['userId'].toString()),
         ))));
         expect(find.text('Your world, right now.'),findsNothing);
         expect(find.text('Today is busy'),findsOneWidget);
@@ -42,7 +42,10 @@ void main() {
         await tester.tap(find.text('Create'));
         expect(creates,1);
         await tester.tap(find.text('A real update'));
-        expect(own,false);
+        expect(tapped,'other');
+        expect(find.text('Write note'),findsNothing);
+        expect(find.text('Create Check-in'),findsOneWidget);
+        expect(find.byKey(const ValueKey('blink-home-checkin-strip')),findsOneWidget);
         await tester.ensureVisible(find.text('My Moments'));
         await tester.tap(find.text('My Moments'));
         expect(selected,1);
