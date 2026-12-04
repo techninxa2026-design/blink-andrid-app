@@ -1,3 +1,4 @@
+import '../core/foreground_sync.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
@@ -66,6 +67,9 @@ class _BlinkLiveMomentCardState extends State<BlinkLiveMomentCard>
   @override
   void didUpdateWidget(covariant BlinkLiveMomentCard oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!identical(widget.moment, oldWidget.moment) && !_busy && (!widget.immersive || widget.active)) {
+      unawaited(_loadActivity());
+    }
     if (!widget.immersive || widget.active == oldWidget.active) return;
     final video = _video;
     if (video != null && video.value.isInitialized) {
@@ -1072,7 +1076,10 @@ class _BlinkMomentComments extends StatefulWidget {
   State<_BlinkMomentComments> createState() => _BlinkMomentCommentsState();
 }
 
-class _BlinkMomentCommentsState extends State<_BlinkMomentComments> {
+class _BlinkMomentCommentsState extends State<_BlinkMomentComments> with ForegroundSync<_BlinkMomentComments> {
+  int _refreshGeneration = 0;
+  @override int get syncIntervalSeconds => 4;
+  @override Future<void> refreshFromServer() async {if(!_sending) await _reload();}
   final _text = TextEditingController();
   Map<String, dynamic>? _activity;
   String? _error;
@@ -1086,11 +1093,12 @@ class _BlinkMomentCommentsState extends State<_BlinkMomentComments> {
   }
 
   Future<void> _reload() async {
+    final generation=++_refreshGeneration;
     try {
       final activity = await BlinkHomeApi.activity(widget.momentId);
-      if (mounted) setState(() { _activity = activity; _error = null; });
+      if (mounted && generation==_refreshGeneration) setState(() { _activity = activity; _error = null; });
     } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+      if (mounted && generation==_refreshGeneration && _activity==null) setState(() => _error = e.toString());
     }
   }
 

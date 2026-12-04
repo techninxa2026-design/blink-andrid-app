@@ -691,7 +691,10 @@ class _LiveReelComments extends StatefulWidget {
   State<_LiveReelComments> createState() => _LiveReelCommentsState();
 }
 
-class _LiveReelCommentsState extends State<_LiveReelComments> {
+class _LiveReelCommentsState extends State<_LiveReelComments> with ForegroundSync<_LiveReelComments> {
+  int _refreshGeneration=0;
+  @override int get syncIntervalSeconds=>4;
+  @override Future<void> refreshFromServer() async {if(!_sending) await _load();}
   final _input = TextEditingController();
   List<Map<String, dynamic>> _comments = [];
   String? _error;
@@ -708,12 +711,13 @@ class _LiveReelCommentsState extends State<_LiveReelComments> {
   void dispose() { _input.dispose(); super.dispose(); }
 
   Future<void> _load() async {
+    final generation=++_refreshGeneration;
     try {
       final rows = await BlinkHomeApi.reelComments(widget.reelId);
       final viewer = await BlinkAuthApi.cachedUser();
-      if (mounted) setState(() { _comments = rows; _myId = (viewer?['id'] ?? '').toString(); _loading = false; _error = null; });
+      if (mounted && generation==_refreshGeneration) setState(() { _comments = rows; _myId = (viewer?['id'] ?? '').toString(); _loading = false; _error = null; });
     } catch (e) {
-      if (mounted) setState(() { _error = e.toString(); _loading = false; });
+      if (mounted && generation==_refreshGeneration) setState(() { if(_comments.isEmpty) _error = e.toString(); _loading = false; });
     }
   }
 

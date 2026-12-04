@@ -39,7 +39,8 @@ class LiveDiscoverPeopleScreen extends StatefulWidget{
   const LiveDiscoverPeopleScreen({super.key});
   @override State<LiveDiscoverPeopleScreen> createState()=>_DiscoverState();
 }
-class _DiscoverState extends State<LiveDiscoverPeopleScreen>{
+class _DiscoverState extends State<LiveDiscoverPeopleScreen> with ForegroundSync<LiveDiscoverPeopleScreen> {
+  @override Future<void> refreshFromServer() async {if(_requestBusy.isEmpty && !(_searchTimer?.isActive ?? false)) await _load();}
   List<dynamic> users = [];
   String query = '';
   String? error;
@@ -232,8 +233,8 @@ class _FriendsState extends State<LiveFriendsScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _load();
-    _refreshTimer = Timer.periodic(const Duration(seconds: 8), (_) {
-      if (_foreground) _load();
+    _refreshTimer = Timer.periodic(const Duration(seconds: 4), (_) {
+      if (_foreground && ModalRoute.of(context)?.isCurrent == true) _load();
     });
   }
   @override
@@ -245,7 +246,7 @@ class _FriendsState extends State<LiveFriendsScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _foreground = state == AppLifecycleState.resumed;
-    if (_foreground) _load();
+    if (_foreground && ModalRoute.of(context)?.isCurrent == true) _load();
   }
   Future<void> _load()async{
     if (_refreshing) {
@@ -335,8 +336,8 @@ class _RequestsState extends State<LiveRequestsScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _load();
-    _refreshTimer = Timer.periodic(const Duration(seconds: 7), (_) {
-      if (_foreground) _load();
+    _refreshTimer = Timer.periodic(const Duration(seconds: 4), (_) {
+      if (_foreground && ModalRoute.of(context)?.isCurrent == true) _load();
     });
   }
   @override
@@ -348,7 +349,7 @@ class _RequestsState extends State<LiveRequestsScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _foreground = state == AppLifecycleState.resumed;
-    if (_foreground) _load();
+    if (_foreground && ModalRoute.of(context)?.isCurrent == true) _load();
   }
   Future<void> _load()async{
     if (_refreshing) {
@@ -935,7 +936,8 @@ class LivePublicProfileScreen extends StatefulWidget {
   State<LivePublicProfileScreen> createState() => _PublicState();
 }
 
-class _PublicState extends State<LivePublicProfileScreen> {
+class _PublicState extends State<LivePublicProfileScreen> with ForegroundSync<LivePublicProfileScreen> {
+  @override Future<void> refreshFromServer() async {if(!_busy&&!_loading) await _load(silent:true);}
   Map<String, dynamic>? _profile;
   List<BlinkMoment> _moments = <BlinkMoment>[];
   List<BlinkReel> _reels = <BlinkReel>[];
@@ -954,9 +956,9 @@ class _PublicState extends State<LivePublicProfileScreen> {
   @override
   void dispose() { _generation++; super.dispose(); }
 
-  Future<void> _load() async {
+  Future<void> _load({bool silent=false}) async {
     final request = ++_generation;
-    setState(() { _loading = true; _error = null; });
+    if(!silent) setState(() { _loading = true; _error = null; });
     try {
       final profile = obj(await LiveApi.call('GET', '/profile/${Uri.encodeComponent(widget.userId)}'));
       final viewer = await BlinkAuthApi.cachedUser();
@@ -983,11 +985,12 @@ class _PublicState extends State<LivePublicProfileScreen> {
         _moments = moments;
         _reels = reels;
         _loading = false;
+        _error = null;
       });
     } catch (error) {
       if (mounted && request == _generation) setState(() {
         _loading = false;
-        _error = error.toString();
+        if(!silent||_profile==null) _error = error.toString();
       });
     }
   }

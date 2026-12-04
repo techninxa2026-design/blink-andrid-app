@@ -237,8 +237,8 @@ class _BlinkMomentsFeedState extends State<_BlinkMomentsFeed>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      _refresh();
+    if (state == AppLifecycleState.resumed && ModalRoute.of(context)?.isCurrent == true) {
+      unawaited(refreshFromServer());
     }
   }
 
@@ -411,6 +411,7 @@ class _BlinkMomentsFeedState extends State<_BlinkMomentsFeed>
 
   @override
   Future<void> refreshFromServer() async {
+    if (widget.showCheckins) unawaited(_loadCheckins(_requestVersion));
     if (_loading || _loadingMore || _syncing || _viewerId.isEmpty) return;
     _syncing = true;
     final request = _requestVersion;
@@ -445,7 +446,7 @@ class _BlinkMomentsFeedState extends State<_BlinkMomentsFeed>
         _hasMore = hasMore;
         _error = null;
       });
-      if (widget.showCheckins) unawaited(_loadCheckins(request));
+
     } finally {
       _syncing = false;
     }
