@@ -1,3 +1,4 @@
+import '../widgets/blink_chat_ui.dart';
 import 'dart:async';
 import 'live_people.dart' show LivePublicProfileScreen;
 import '../core/foreground_sync.dart';
@@ -869,26 +870,18 @@ class _HeartThreadState extends State<LiveHeartThreadScreen> with ForegroundSync
         if(blocked)const Padding(padding:EdgeInsets.all(12),child:Text('Sender blocked.')),
         Expanded(child:ListView.builder(reverse:true,padding:const EdgeInsets.all(12),itemCount:messages.length,itemBuilder:(_,i){
           final item=obj(messages[messages.length-1-i]),mine=item['fromMe']==true;
-          return Align(alignment:mine?Alignment.centerRight:Alignment.centerLeft,child:GestureDetector(
-            onLongPress:mine?()=>_editMessage(item):null,
-            child:Container(margin:const EdgeInsets.symmetric(vertical:4),padding:const EdgeInsets.all(12),
-              constraints:BoxConstraints(maxWidth:MediaQuery.sizeOf(context).width*.79),
-              decoration:BoxDecoration(color:mine?blinkTint(context):Theme.of(context).colorScheme.surfaceContainerHighest,borderRadius:BorderRadius.circular(17)),
-              child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-                Text(field(item,'text'),style:const TextStyle(fontSize:14,height:1.4)),
-                if(item['editedAt']!=null)const Text('Edited',style:TextStyle(fontSize:10,color:BlinkColors.muted)),
-              ])),
-          ));
+          return BlinkChatBubble(mine:mine,onLongPress:mine?()=>_editMessage(item):null,
+            time:blinkChatTime(context,field(item,'createdAt')),child:Column(mainAxisSize:MainAxisSize.min,
+              crossAxisAlignment:CrossAxisAlignment.start,children:[
+                Text(field(item,'text')),
+                if(item['editedAt']!=null)const Text('Edited',style:TextStyle(fontSize:10)),
+              ]));
         })),
-        if(data.isNotEmpty&&!blocked&&(!incoming||accepted))SafeArea(top:false,child:Padding(padding:const EdgeInsets.all(9),child:Row(children:[
-          Expanded(child:TextField(controller:message,minLines:1,maxLines:4,maxLength:2000,decoration:const InputDecoration(hintText:'Write a message…',counterText:''))),
-          const SizedBox(width:7),
-          ValueListenableBuilder<TextEditingValue>(valueListenable:message,builder:(_,value,__)=>IconButton.filled(
-            tooltip:'Send Heart reply',onPressed:busy||value.text.trim().isEmpty?null:()async{
-              final text=message.text.trim();
-              if(await _action('messages',{'text':text})&&mounted&&message.text.trim()==text)message.clear();
-            },icon:const Icon(Icons.send_rounded))),
-        ]))),
+        if(data.isNotEmpty&&!blocked&&(!incoming||accepted))
+          BlinkChatComposer(controller:message,busy:busy,onSend:()async{
+            final text=message.text.trim();
+            if(text.isNotEmpty&&await _action('messages',{'text':text})&&mounted&&message.text.trim()==text)message.clear();
+          }),
       ]));
   }
 }
@@ -965,22 +958,32 @@ class _IrlChatState extends State<LiveIrlChatScreen> with ForegroundSync<LiveIrl
   int _syncLoadGeneration = 0;
   @override
   Future<void> refreshFromServer() => _load();
-  final text=TextEditingController();List<dynamic> messages=[];String? error;
+  final text=TextEditingController();List<dynamic> messages=[];String? error;String myId='';bool busy=false;
   @override void initState(){super.initState();_load();}
   @override void dispose(){text.dispose();super.dispose();}
   Future<void> _load() async {
     final request = ++_syncLoadGeneration;try{final data=obj(await LiveApi.call('GET','/irl/plans/${widget.planId}/messages'));
-      if (mounted && request == _syncLoadGeneration)setState((){messages=arr(data['messages']);error=null;});}
+      final user=await BlinkAuthApi.cachedUser();
+      if (mounted && request == _syncLoadGeneration)setState((){messages=arr(data['messages']);myId=field(user,'id');error=null;});}
     catch(e){if (mounted && request == _syncLoadGeneration)setState(()=>error=e.toString());}}
   Future<void> _send()async{
-    try{await LiveApi.call('POST','/irl/plans/${widget.planId}/messages',{'text':text.text.trim()});
-      text.clear();await _load();
-    }catch(e){if(mounted)liveNotice(context,e.toString());}}
+    final draft=text.text.trim();if(busy||draft.isEmpty)return;
+    setState(()=>busy=true);
+    try{await LiveApi.call('POST','/irl/plans/${widget.planId}/messages',{'text':draft});
+      if(mounted&&text.text.trim()==draft)text.clear();await _load();
+    }catch(e){if(mounted)liveNotice(context,e.toString());}
+    finally{if(mounted)setState(()=>busy=false);}
+  }
   @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:BlinkBrandedTitle(widget.title)),body:Column(children:[
     if(error!=null)liveError(error,_load),
-    Expanded(child:ListView(children:messages.map((m)=>ListTile(
-      title:Text(field(obj(m)['sender'],'name','Blink member')),subtitle:Text(field(m,'text')))).toList())),
-    SafeArea(top:false,child:Row(children:[Expanded(child:TextField(controller:text,decoration:const InputDecoration(hintText:'Message...'))),
-      IconButton(onPressed:_send,icon:const Icon(Icons.send,color:BlinkColors.orange))])),
+    Expanded(child:RefreshIndicator(onRefresh:_load,child:ListView.builder(reverse:true,
+      physics:const AlwaysScrollableScrollPhysics(),padding:const EdgeInsets.symmetric(vertical:10),
+      itemCount:messages.isEmpty?1:messages.length,itemBuilder:(_,i){
+        if(messages.isEmpty)return const Center(child:Text('Start the plan conversation.'));
+        final m=obj(messages[messages.length-1-i]);
+        return BlinkChatBubble(mine:field(m,'senderId',field(m['sender'],'id'))==myId,
+          sender:field(m['sender'],'name','Blink member'),time:blinkChatTime(context,field(m,'createdAt')),child:Text(field(m,'text')));
+      }))),
+    BlinkChatComposer(controller:text,onSend:_send,busy:busy),
   ]));
 }

@@ -1,3 +1,4 @@
+import '../widgets/blink_chat_ui.dart';
 import '../widgets/blink_image_preview.dart';
 import 'dart:io';
 import 'dart:async';
@@ -981,19 +982,8 @@ class _LiveChatState extends State<LiveChatScreen>
     final own=field(m,'senderId')==myId;
     final reel=_reelId(field(m,'body'));
     final removed=m['unsentAt']!=null;
-    return Align(alignment:own?Alignment.centerRight:Alignment.centerLeft,
-      child:Container(margin:const EdgeInsets.symmetric(vertical:5,horizontal:12),
-        constraints:BoxConstraints(maxWidth:MediaQuery.sizeOf(context).width*.82),
-        decoration:BoxDecoration(
-          color:own ? blinkTint(context) : Theme.of(context).colorScheme.surfaceContainerHighest,
-          borderRadius:BorderRadius.only(
-            topLeft:const Radius.circular(21),
-            topRight:const Radius.circular(21),
-            bottomLeft:Radius.circular(own?21:5),
-            bottomRight:Radius.circular(own?5:21)),
-        ),
-        padding:const EdgeInsets.fromLTRB(12,9,12,5),
-        child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    return BlinkChatBubble(mine:own,time:blinkChatTime(context,field(m,'createdAt')),
+      child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
           if(removed)const Text('Message removed',style:TextStyle(fontStyle:FontStyle.italic))
           else if(reel!=null)InkWell(
             onTap:()=>Navigator.pushNamed(context,'/reel/view',arguments:reel),
@@ -1009,10 +999,9 @@ class _LiveChatState extends State<LiveChatScreen>
           else if(m['mediaKey']!=null)
             _attachment(m)
           else Text(field(m,'body')),
-          const SizedBox(height:5),
-          Wrap(spacing:1,runSpacing:0,crossAxisAlignment:WrapCrossAlignment.center,children:[
-            if(!removed)PopupMenuButton<String>(tooltip:'Message actions',
-              icon:const Icon(Icons.more_horiz,size:18),
+          if(!removed) Align(alignment:Alignment.centerRight,child:PopupMenuButton<String>(tooltip:'Message actions',
+              icon:const Icon(Icons.more_horiz,size:17),
+              padding:EdgeInsets.zero, constraints:const BoxConstraints(minWidth:30,minHeight:24),
               onSelected:(action)=> action=='react' ? _action('POST','/inbox/messages/'+Uri.encodeComponent(field(m,'id'))+'/reaction',{'emoji':'❤️'}) : _messageAction(action,m),
               itemBuilder:(_)=>[
                 const PopupMenuItem(value:'reply',child:Text('Reply')),
@@ -1022,11 +1011,8 @@ class _LiveChatState extends State<LiveChatScreen>
                 if(own)const PopupMenuItem(value:'unsend',child:Text('Unsend')),
                 const PopupMenuItem(value:'hide',child:Text('Hide')),
                 const PopupMenuItem(value:'react',child:Text('React ❤️')),
-              ]),
-            Text((DateTime.tryParse(field(m,'createdAt'))?.toLocal().toString().substring(11,16) ?? ''),style:const TextStyle(fontSize:10,color:BlinkColors.muted)),
-          ]),
+              ])),
         ]),
-      ),
     );
   }
   @override Widget build(BuildContext context)=>Scaffold(

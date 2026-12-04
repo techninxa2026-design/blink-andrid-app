@@ -1,3 +1,5 @@
+import '../core/blink_auth_api.dart';
+import '../widgets/blink_chat_ui.dart';
 import '../core/foreground_sync.dart';
 import 'package:flutter/material.dart';
 import '../widgets/ui.dart';
@@ -280,13 +282,14 @@ class _BusinessChatState extends State<LiveBusinessChat> with ForegroundSync<Liv
   int _syncLoadGeneration = 0;
   @override
   Future<void> refreshFromServer() => _load();
-  final message=TextEditingController();List<dynamic> items=[];String? error;bool busy=false;
+  final message=TextEditingController();List<dynamic> items=[];String? error;bool busy=false;String myId='';
   @override void initState(){super.initState();_load();}
   @override void dispose(){message.dispose();super.dispose();}
   Future<void> _load() async {
     final request = ++_syncLoadGeneration;try{
     final r=await LiveApi.call('GET','/business-match/chats/${widget.connectionId}/messages');
-    if (mounted && request == _syncLoadGeneration)setState((){items=r is List?r:arr(obj(r)['messages']);error=null;});}
+    final user=await BlinkAuthApi.cachedUser();
+    if (mounted && request == _syncLoadGeneration)setState((){items=r is List?r:arr(obj(r)['messages']);myId=field(user,'id');error=null;});}
     catch(e){if (mounted && request == _syncLoadGeneration)setState(()=>error=e.toString());}}
   Future<void> _send()async{
     if(message.text.trim().isEmpty||busy)return;setState(()=>busy=true);
@@ -298,68 +301,16 @@ class _BusinessChatState extends State<LiveBusinessChat> with ForegroundSync<Liv
   @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:BlinkBrandedTitle(widget.name)),
     body:Column(children:[
       if(error!=null)liveError(error,_load),
-      Expanded(child:ListView(
-        padding: const EdgeInsets.fromLTRB(13, 14, 13, 20),
-        children: [
-          BlinkSectionBand(
-            eyebrow: 'PRIVATE PROFESSIONAL CHAT',
-            title: 'Your conversation',
-            subtitle: widget.name,
-            mood: BlinkMood.business,
-            icon: Icons.forum_outlined,
-            padding: const EdgeInsets.fromLTRB(0, 0, 0, 12)),
-          if(items.isEmpty)
-            const BlinkExperienceState(
-              title: 'Start the conversation',
-              subtitle: 'Introduce yourself and discover what you can build together.',
-              icon: Icons.handshake_outlined,
-              mood: BlinkMood.business),
-          ...items.map((m) => BlinkReveal(
-            child: Container(
-              margin: const EdgeInsets.only(bottom: 11),
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: blinkRaised(context),
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(5),
-                  topRight: Radius.circular(19),
-                  bottomLeft: Radius.circular(19),
-                  bottomRight: Radius.circular(19)),
-                border: Border.all(color: const Color(0xFFCEE5E5))),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(field(m,'text',field(m,'body')),
-                    style: TextStyle(fontSize: 13.5,
-                      color: Theme.of(context).colorScheme.onSurface, height: 1.45)),
-                  const SizedBox(height: 6),
-                  Text(field(m,'createdAt'),
-                    style: const TextStyle(fontSize: 10,
-                      color: BlinkColors.muted)),
-                ],
-              ),
-            ),
-          )),
-        ],
-      )),
-      SafeArea(top:false,child:Padding(
-        padding: const EdgeInsets.fromLTRB(10, 8, 10, 12),
-        child: Row(children: [
-          Expanded(child:TextField(
-            controller: message, minLines: 1, maxLines: 4,
-            decoration: const InputDecoration(
-              hintText: 'Write your message…',
-              prefixIcon: Icon(Icons.edit_note_rounded)))),
-          const SizedBox(width: 8),
-          ValueListenableBuilder<TextEditingValue>(
-            valueListenable: message,
-            builder: (context, value, _) => IconButton.filled(
-              tooltip: 'Send business message',
-              onPressed: busy || value.text.trim().isEmpty ? null : _send,
-              icon: const Icon(Icons.arrow_upward_rounded)),
-          ),
-        ]),
-      )),
+      Expanded(child:RefreshIndicator(onRefresh:_load,child:ListView.builder(reverse:true,
+        physics:const AlwaysScrollableScrollPhysics(),padding:const EdgeInsets.symmetric(vertical:10),
+        itemCount:items.isEmpty?1:items.length,itemBuilder:(_,i){
+          if(items.isEmpty)return const Center(child:Padding(padding:EdgeInsets.all(24),child:Text('Start a conversation.')));
+          final m=obj(items[items.length-1-i]);
+          return BlinkChatBubble(mine:field(m,'senderId',field(m['sender'],'id'))==myId,
+            sender:field(m['sender'],'name'),time:blinkChatTime(context,field(m,'createdAt')),
+            child:Text(field(m,'text',field(m,'body'))));
+        }))),
+      BlinkChatComposer(controller:message,onSend:_send,busy:busy),
     ]));
 }
 
