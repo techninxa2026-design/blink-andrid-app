@@ -19,7 +19,18 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: '3.50.1'
           cache: true
+      - name: Verify Groovy Android build layout
+        run: |
+          test -f android/settings.gradle
+          test -f android/build.gradle
+          test -f android/app/build.gradle
+          test ! -e android/settings.gradle.kts
+          test ! -e android/build.gradle.kts
+          test ! -e android/app/build.gradle.kts
+          java -version
+          flutter --version
       - name: Dependencies
         run: flutter pub get
       - name: Static analysis
@@ -28,6 +39,17 @@ jobs:
         run: flutter test
       - name: Build Android APK
         run: flutter build apk --debug --dart-define=BLINK_API_URL=https://api.techninxa.com
+      - name: Validate Firebase resource generation
+        shell: bash
+        run: |
+          cd android
+          config=app/google-services.json
+          if [ ! -f "$config" ]; then
+            # Test-only metadata, no real Firebase credentials or network calls.
+            trap 'rm -f "$config"' EXIT
+            printf '%s\n' '{"project_info":{"project_number":"123456789012","project_id":"blink-ci-fixture","storage_bucket":"blink-ci-fixture.appspot.com"},"client":[{"client_info":{"mobilesdk_app_id":"1:123456789012:android:0123456789abcdef","android_client_info":{"package_name":"com.techinxa.blink_android"}},"api_key":[{"current_key":"CI_ONLY_NOT_A_REAL_API_KEY"}]}],"configuration_version":"1"}' > "$config"
+          fi
+          bash ./gradlew :app:processDebugGoogleServices --no-daemon
       - uses: actions/upload-artifact@v4
         with:
           name: blink-android-debug

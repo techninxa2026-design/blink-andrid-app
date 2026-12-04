@@ -1,0 +1,66 @@
+import groovy.json.JsonSlurper
+
+plugins {
+    id 'com.android.application'
+    // Flutter must be applied after Android.
+    id 'dev.flutter.flutter-gradle-plugin'
+    id 'com.google.gms.google-services' apply false
+}
+
+// Never silently connect Blink to another Android app's Firebase registration.
+// Unconfigured developer builds remain usable until Blink's own JSON arrives.
+def firebaseConfig = file('google-services.json')
+if (firebaseConfig.isFile()) {
+    def config = new JsonSlurper().parse(firebaseConfig)
+    def packages = (config.client ?: []).collect {
+        it.client_info?.android_client_info?.package_name
+    }
+    if (!packages.contains('com.techinxa.blink_android')) {
+        throw new GradleException('Blink Firebase: android/app/google-services.json must contain package com.techinxa.blink_android. Download the matching Android app configuration from Firebase Console.')
+    }
+    apply plugin: 'com.google.gms.google-services'
+} else {
+    logger.lifecycle('Blink Firebase: google-services.json not configured; Firebase is disabled at runtime.')
+}
+
+android {
+    namespace = 'com.techinxa.blink_android'
+    compileSdk = Math.max(36, flutter.compileSdkVersion)
+    ndkVersion = flutter.ndkVersion
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    defaultConfig {
+        applicationId = 'com.techinxa.blink_android'
+        minSdk = Math.max(23, flutter.minSdkVersion)
+        targetSdk = flutter.targetSdkVersion
+        versionCode = flutter.versionCode
+        versionName = flutter.versionName
+    }
+
+    buildTypes {
+        release {
+            // Preserve existing signing behavior. Production signing is separate.
+            signingConfig = signingConfigs.debug
+        }
+    }
+}
+
+// Some Flutter dependencies contain Kotlin even though MainActivity is Java.
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+    }
+}
+
+flutter {
+    source = '../..'
+}
+
+dependencies {
+    implementation platform('com.google.firebase:firebase-bom:35.2.0')
+    implementation 'com.google.firebase:firebase-analytics'
+}
