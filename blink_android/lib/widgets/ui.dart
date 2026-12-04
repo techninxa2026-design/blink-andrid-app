@@ -1,3 +1,4 @@
+import 'notification_bell.dart';
 
 import 'package:flutter/material.dart';
 import 'blink_full_drawer.dart';
@@ -156,14 +157,7 @@ class BlinkScreen extends StatelessWidget {
                 icon: const Icon(Icons.menu_rounded, size: 23),
               )),
         actions: [
-          trailing ??
-              IconButton(
-                onPressed: () => go(context, '/notifications'),
-                icon: const Icon(
-                  Icons.notifications_none_rounded,
-                  size: 23,
-                ),
-              ),
+          trailing ?? const BlinkNotificationBell(),
           const SizedBox(width: 3),
         ],
       ),
@@ -241,7 +235,7 @@ class BlinkBottomBar extends StatelessWidget {
               title: 'Inbox',
               route: '/inbox', selected: active == 'inbox'),
             _NavItem(
-              icon: Icons.explore_outlined, title: 'Space',
+              icon: Icons.explore_outlined, title: 'Explore',
               route: '/explore',
               selected: active == 'explore' || active == 'space'),
           ]),

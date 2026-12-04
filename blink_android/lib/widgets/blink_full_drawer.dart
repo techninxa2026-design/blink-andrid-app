@@ -64,25 +64,24 @@ class BlinkFullDrawer extends StatelessWidget {
                 children: const [
                   _DrawerSection('FEED & CREATION'),
                   _DrawerLink('Home', Icons.home_rounded, '/home'),
-                  _DrawerLink('Public Moments', Icons.public_rounded, '/moments'),
-                  _DrawerLink('My Moments', Icons.photo_library_outlined, '/moments/mine'),
+
+
                   _DrawerLink('Reels', Icons.smart_display_outlined, '/reels'),
                   _DrawerLink('Capture', Icons.camera_alt_outlined, '/capture'),
                   _DrawerSection('CONNECT'),
-                  _DrawerLink('Inbox & Messages', Icons.chat_bubble_outline_rounded, '/inbox'),
+
                   _DrawerLink('Friends', Icons.people_outline_rounded, '/people/friends'),
                   _DrawerLink('Discover People', Icons.person_search_outlined, '/people'),
-                  _DrawerLink('Check-Ins', Icons.waving_hand_outlined, '/checkins'),
-                  _DrawerLink('IRL Plans', Icons.event_available_outlined, '/irl'),
-                  _DrawerSection('EXPLORE BLINK'),
-                  _DrawerLink('Space & Explore', Icons.explore_outlined, '/explore'),
-                  _DrawerLink('Blink Secrets', Icons.quiz_outlined, '/secrets'),
-                  _DrawerLink('Blink Hearts', Icons.favorite_border_rounded, '/hearts'),
-                  _DrawerLink('Blink Exchange', Icons.swap_horiz_rounded, '/exchange'),
-                  _DrawerLink('Creator Tasks', Icons.task_alt_outlined, '/tasks'),
-                  _DrawerLink('Creator Dashboard', Icons.dashboard_outlined, '/creator'),
-                  _DrawerLink('Business Match', Icons.business_center_outlined, '/business'),
-                  _DrawerLink('BP Wallet', Icons.stars_outlined, '/wallet'),
+
+
+
+
+
+
+
+
+
+
                   _DrawerSection('MY BLINK'),
                   _DrawerLink('My Profile', Icons.account_circle_outlined, '/profile'),
                   _DrawerLink('Friend Requests', Icons.person_add_alt_1_outlined, '/people/requests'),

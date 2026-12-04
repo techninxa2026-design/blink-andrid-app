@@ -1,3 +1,4 @@
+import '../widgets/notification_bell.dart';
 import '../core/foreground_sync.dart';
 
 import 'dart:async';
@@ -153,6 +154,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
 
         actions: [
+          const BlinkNotificationBell(),
           const BlinkMessageButton(),
           const SizedBox(width: 4),
           IconButton(
@@ -929,6 +931,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
         '/tasks',
         Color(0xFF964ACC),
       ),
+      _ExploreItem('Creator Dashboard', 'Manage your tasks', Icons.dashboard_outlined, Color(0xFFF4E6FE), '/creator', Color(0xFF964ACC)),
+      _ExploreItem('My Moments', 'Your published Moments', Icons.photo_library_outlined, Color(0xFFFFE3DB), '/moments/mine', BlinkColors.orange),
       _ExploreItem(
         'BP Rewards',
         'Your Blink Points',
@@ -975,7 +979,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
           ),
           const SectionHeading(
             'Explore Blink',
-            subtitle: 'Every space has something for you',
+            subtitle: 'Find all Blink experiences in one place',
           ),
 
           Padding(
@@ -1002,7 +1006,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
           if (visible.isEmpty)
             BlinkExperienceState(
-              title: 'Nothing in this space yet',
+              title: 'No matching features',
               subtitle: 'Try searching for people, tasks, chats or places.',
               icon: Icons.travel_explore_rounded,
               action: () { _search.clear(); setState(() => _query = ''); },

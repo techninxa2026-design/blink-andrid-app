@@ -12,7 +12,11 @@ void main() {
   for(final theme in [blinkTheme(),blinkDarkTheme()]) {
     testWidgets('drawer labels have readable contrast in ${theme.brightness}',(tester)async{
       await tester.pumpWidget(MaterialApp(theme:theme,home:const Scaffold(body:BlinkFullDrawer())));
-      final finder=find.text('Public Moments');
+      final finder=find.text('Home');
+      expect(find.text('Public Moments'),findsNothing);
+      expect(find.text('Space & Explore'),findsNothing);
+      expect(find.text('Blink Exchange'),findsNothing);
+      expect(find.text('Check-Ins'),findsNothing);
       expect(finder,findsOneWidget);
       final text=tester.widget<Text>(finder);
       final material=tester.widget<Material>(find.ancestor(of:finder,matching:find.byType(Material)).first);

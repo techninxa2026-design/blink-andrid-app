@@ -408,7 +408,8 @@ class _CheckinEditorState extends State<_CheckinEditor> {
 
 
 class LiveSecretsScreen extends StatefulWidget{
-  const LiveSecretsScreen({super.key});
+  const LiveSecretsScreen({super.key,this.initialSecretId});
+  final String? initialSecretId;
   @override State<LiveSecretsScreen> createState()=>_SecretsState();
 }
 class _SecretsState extends State<LiveSecretsScreen> with ForegroundSync<LiveSecretsScreen> {
@@ -429,7 +430,7 @@ class _SecretsState extends State<LiveSecretsScreen> with ForegroundSync<LiveSec
       final rows=arr(results[0]);
       final balance=obj(results[1]);
       if (mounted && request == _syncLoadGeneration)setState((){
-        secrets=rows;
+        secrets=widget.initialSecretId==null?rows:rows.where((x)=>field(x,'id')==widget.initialSecretId).toList();
         points=(balance['points'] as num?)?.toInt();
         reward=(balance['correctGuessReward'] as num?)?.toInt();
         error=null;loading=false;

@@ -117,24 +117,6 @@ class BlinkExploreDrawer extends StatelessWidget {
                   20,
                 ),
                 children: const [
-                  // EXPLORE SECTION
-                  _DrawerHeading(
-                    'EXPLORE BLINK',
-                  ),
-
-                  _DrawerEntry(
-                    title: 'Explore all',
-                    icon: Icons.explore_rounded,
-                    route: '/explore',
-                  ),
-
-                  Padding(
-                    padding: EdgeInsets.symmetric(
-                      vertical: 13,
-                    ),
-                    child: Divider(height: 1),
-                  ),
-
                   // ACCOUNT SECTION
                   _DrawerHeading(
                     'MY BLINK',

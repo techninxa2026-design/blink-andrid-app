@@ -12,7 +12,8 @@ import 'live_activities.dart' show LiveIrlChatScreen;
 const _irlCategories=['All','Hangout','Sports','Gaming','Food','Shopping','Other'];
 
 class FullIrlScreen extends StatefulWidget{
-  const FullIrlScreen({super.key});
+  const FullIrlScreen({super.key,this.initialPlanId});
+  final String? initialPlanId;
   @override State<FullIrlScreen> createState()=>_IrlState();
 }
 class _IrlState extends State<FullIrlScreen> with ForegroundSync<FullIrlScreen> {
@@ -230,7 +231,7 @@ class _IrlState extends State<FullIrlScreen> with ForegroundSync<FullIrlScreen> 
   @override Widget build(BuildContext context){
     final visible=plans.where((raw){
       final p=obj(raw);
-      return (!mine||field(p,'creatorId')==myId)&&
+      return (widget.initialPlanId==null||field(p,'id')==widget.initialPlanId)&&(!mine||field(p,'creatorId')==myId)&&
         (filter=='All'||field(p,'category')==filter);
     }).toList();
     return Scaffold(appBar:AppBar(title:const BlinkBrandedTitle('Blink IRL'),actions:[

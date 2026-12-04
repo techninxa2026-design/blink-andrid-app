@@ -1,3 +1,4 @@
+import '../core/notification_destination.dart';
 import '../core/foreground_sync.dart';
 import 'package:flutter/material.dart';
 
@@ -266,186 +267,88 @@ class SettingsScreen extends StatelessWidget {
   );
 }
 
-/// Notifications aggregated only from existing authenticated Blink endpoints.
-/// The NestJS API does not expose a durable, universal notifications ledger:
-/// these are live, actionable items, not fabricated push or read receipts.
+/// Durable authenticated notification history from the server.
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
-  @override
-  State<NotificationsScreen> createState() => _NotificationsState();
+  @override State<NotificationsScreen> createState()=>_NotificationsState();
 }
-
 class _NotificationsState extends State<NotificationsScreen> with ForegroundSync<NotificationsScreen> {
-  int _syncLoadGeneration = 0;
-  @override
-  Future<void> refreshFromServer() => _load();
-  List<Map<String, dynamic>> items = [];
-  bool loading = true;
-  String? error;
-  int unavailableSources = 0;
-
-  @override
-  void initState() { super.initState(); _load(); }
-
-  Future<dynamic> _safeGet(String path) async {
-    try {
-      return await LiveApi.call('GET', path);
-    } catch (exception) {
-      debugPrint('Blink notifications: $path unavailable: $exception');
-      return null;
-    }
-  }
-
-  Future<void> _load() async {
-    final request = ++_syncLoadGeneration;
-    final result = await Future.wait<dynamic>([
-      _safeGet('/friends/requests/incoming'),
-      _safeGet('/inbox'),
-      _safeGet('/business-match/requests'),
-      _safeGet('/business-match/meetings'),
-      _safeGet('/hearts/incoming'),
-      _safeGet('/irl/invitations'),
-    ]);
-    if (!mounted || request != _syncLoadGeneration) return;
-    final unavailable = result.where((x) => x == null).length;
-    if (unavailable == result.length) {
-      setState(() {
-        error = 'Could not connect to any Blink activity service.';
-        loading = false; unavailableSources = unavailable;
+  int generation=0,unread=0;
+  bool loading=true,moreBusy=false,opening=false,onlyUnread=false;
+  String? error,cursor;
+  List<Map<String,dynamic>> items=[];
+  @override void initState(){super.initState();_load();}
+  @override Future<void> refreshFromServer()=>_load();
+  Future<void> _load({bool more=false})async{
+    if(more&&moreBusy)return;
+    final request=++generation;
+    if(more)setState(()=>moreBusy=true);
+    try{
+      final data=obj(await LiveApi.call('GET','/notifications'+(more&&cursor!=null?'?before='+Uri.encodeComponent(cursor!):'')));
+      if(!mounted||request!=generation)return;
+      final rows=arr(data['items']).map(obj).toList();
+      setState((){
+        if(more){items=[...items,...rows.where((x)=>!items.any((y)=>field(x,'id')==field(y,'id')))];cursor=data['nextCursor']?.toString();}
+        else if(items.length>100){final ids=rows.map((x)=>field(x,'id')).toSet();items=[...rows,...items.where((x)=>!ids.contains(field(x,'id')))];}
+        else{items=rows;cursor=data['nextCursor']?.toString();}
+        unread=(data['unreadCount'] as num?)?.toInt()??0;error=null;loading=false;moreBusy=false;
       });
-      return;
-    }
-
-    final next = <Map<String, dynamic>>[];
-    void add(String title, String detail, String route, String category,
-        dynamic timestamp) {
-      next.add({
-        'title': title,
-        'detail': detail,
-        'route': route,
-        'category': category,
-        'createdAt': timestamp?.toString() ?? '',
-      });
-    }
-
-    for (final raw in arr(result[0])) {
-      final request = obj(raw);
-      final sender = obj(request['sender']);
-      add(field(sender, 'name', 'Someone') + ' sent a friend request',
-        'Accept or decline this connection request.',
-        '/people/requests', 'friends', request['createdAt']);
-    }
-    for (final raw in arr(result[1])) {
-      final conversation = obj(raw);
-      final unread = (conversation['unreadCount'] as num?)?.toInt() ?? 0;
-      if (unread <= 0) continue;
-      final who = conversation['isGroup'] == true
-        ? field(conversation, 'groupName', 'Group conversation')
-        : field(conversation['otherUser'], 'name', 'A friend');
-      add('$unread unread message${unread == 1 ? '' : 's'} from $who',
-        'Open Inbox to view and reply.', '/inbox', 'inbox',
-        conversation['updatedAt']);
-    }
-    for (final raw in arr(result[2])) {
-      final request = obj(raw);
-      if (field(request, 'direction') != 'incoming') continue;
-      add('Business connection request',
-        field(request['profile'], 'name', 'A business') +
-          ' wants to connect with you.',
-        '/business', 'business', request['createdAt']);
-    }
-    for (final raw in arr(result[3])) {
-      final meeting = obj(raw);
-      if (field(meeting, 'role') != 'attendee' ||
-          field(meeting, 'status') != 'PENDING') continue;
-      add('Business meeting invitation',
-        field(meeting, 'title', 'Meeting') + ' · ' +
-          field(meeting, 'counterpartName', 'Business partner'),
-        '/business/meetings', 'meeting', meeting['createdAt']);
-    }
-    for (final raw in arr(result[4])) {
-      final heart = obj(raw);
-      if (field(heart, 'status') != 'PENDING') continue;
-      add('Someone sent you a Blink Heart',
-        'A private Heart is waiting for your response.',
-        '/hearts', 'hearts', heart['createdAt']);
-    }
-    final now = DateTime.now();
-    for (final raw in arr(result[5])) {
-      final invitation = obj(raw);
-      final plan = obj(invitation['plan']);
-      final starts = DateTime.tryParse(field(plan, 'startsAt'));
-      if (starts != null && starts.isBefore(now)) continue;
-      add('You are invited to an IRL plan',
-        field(plan, 'title', 'A Blink meetup') + ' · ' +
-          field(plan, 'place', 'Meetup location to be confirmed'),
-        '/irl', 'irl', invitation['createdAt']);
-    }
-    int timeOf(Map<String, dynamic> value) =>
-      DateTime.tryParse(field(value, 'createdAt'))
-        ?.millisecondsSinceEpoch ?? 0;
-    next.sort((a, b) => timeOf(b).compareTo(timeOf(a)));
-    setState(() {
-      items = next; error = null; loading = false;
-      unavailableSources = unavailable;
-    });
+    }catch(e){if(mounted&&request==generation)setState((){error=e.toString();loading=false;moreBusy=false;});}
   }
-
-  IconData _icon(String category) => switch(category) {
-    'friends' => Icons.person_add_alt_1_rounded,
-    'inbox' => Icons.mark_chat_unread_rounded,
-    'business' => Icons.handshake_outlined,
-    'meeting' => Icons.event_available_outlined,
-    'hearts' => Icons.favorite_border_rounded,
-    'irl' => Icons.groups_2_outlined,
-    _ => Icons.notifications_active_outlined,
+  Future<void> _readAll()async{
+    try{await LiveApi.call('PATCH','/notifications/read-all');if(mounted)await _load();}
+    catch(e){if(mounted)liveNotice(context,e.toString());}
+  }
+  Future<void> _open(Map<String,dynamic> item)async{
+    if(opening)return;opening=true;
+    try{
+      if(item['readAt']==null){
+        await LiveApi.call('PATCH','/notifications/'+Uri.encodeComponent(field(item,'id'))+'/read');
+        if(mounted)setState(()=>item['readAt']=DateTime.now().toIso8601String());
+      }
+      if(mounted)await openBlinkNotification(context,item);
+    }catch(e){if(mounted)liveNotice(context,'This update may no longer be available. $e');}
+    finally{opening=false;if(mounted)await _load();}
+  }
+  IconData _icon(String type)=>switch(type){
+    'friends'=>Icons.person_add_alt_1_rounded,'inbox'=>Icons.chat_bubble_outline_rounded,
+    'moments'=>Icons.photo_library_outlined,'reels'=>Icons.smart_display_outlined,
+    'hearts'=>Icons.favorite_border_rounded,'irl'=>Icons.event_available_outlined,
+    'exchange'=>Icons.swap_horiz_rounded,'secrets'=>Icons.quiz_outlined,'checkins'=>Icons.waving_hand_outlined,
+    'business'=>Icons.business_center_outlined,'meeting'=>Icons.event_outlined,'tasks'=>Icons.task_alt_outlined,
+    _=>Icons.notifications_none_rounded,
   };
-
-  @override
-  Widget build(BuildContext context) => BlinkScreen(
-    title: 'Notifications',
-    active: 'explore',
-    child: RefreshIndicator(onRefresh: _load, child: loading
-      ? const Center(child: CircularProgressIndicator())
-      : error != null ? liveError(error, _load)
-      : ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(14),
-        children: [
-          const BlinkFeatureHero(
-            eyebrow:'YOUR BLINK PULSE',
-            title:'Stay in the loop.',
-            subtitle:'Real requests, conversations, Hearts and upcoming plans.',
-            icon:Icons.notifications_active_outlined,
-            mood:BlinkMood.community,
-            margin:EdgeInsets.fromLTRB(0,0,0,12),
-          ),
-          SectionHeading('Your updates',
-            subtitle: '${items.length} live items needing your attention'),
-          if (unavailableSources > 0)
-            Padding(padding: const EdgeInsets.symmetric(vertical:10),
-              child: Text(
-                '$unavailableSources activity source${unavailableSources == 1 ? '' : 's'} unavailable. Pull to retry.',
-                style: Theme.of(context).textTheme.bodySmall)),
-          if (items.isEmpty)
-            const BlinkExperienceState(
-              title: 'All caught up',
-              subtitle: 'No new actionable updates from your connected Blink services.',
-              icon: Icons.notifications_none_rounded,
-              mood: BlinkMood.community),
-          ...items.map((item) => BlinkProListCard(
-            title: field(item, 'title'),
-            subtitle: field(item, 'detail'),
-            eyebrow: field(item, 'category').toUpperCase(),
-            icon: _icon(field(item, 'category')),
-            onTap: () => go(context, field(item, 'route')),
-          )),
-          const SizedBox(height: 14),
-          Text('Updates reflect current server data. A permanent event history, read tracking and push delivery require a dedicated server notification service.',
-            style: Theme.of(context).textTheme.bodySmall),
-        ],
-      )),
-  );
+  @override Widget build(BuildContext context){
+    final colors=Theme.of(context).colorScheme;
+    final visible=items.where((x)=>!onlyUnread||x['readAt']==null).toList();
+    return Scaffold(appBar:AppBar(title:const Text('Notifications'),actions:[
+      TextButton(onPressed:unread>0?_readAll:null,child:const Text('Mark all read')),
+    ]),body:loading?const Center(child:CircularProgressIndicator()):error!=null&&items.isEmpty?liveError(error,_load):
+      RefreshIndicator(onRefresh:_load,child:ListView(physics:const AlwaysScrollableScrollPhysics(),padding:const EdgeInsets.all(12),children:[
+        Row(children:[Expanded(child:Text('$unread unread',style:Theme.of(context).textTheme.titleMedium)),
+          FilterChip(label:const Text('Unread only'),selected:onlyUnread,onSelected:(v)=>setState(()=>onlyUnread=v))]),
+        if(error!=null)Text(error!,style:TextStyle(color:colors.error)),
+        if(visible.isEmpty)const Padding(padding:EdgeInsets.all(32),child:Center(child:Text('All caught up'))),
+        for(final item in visible)Padding(padding:const EdgeInsets.only(bottom:5),child:Material(
+          color:item['readAt']==null?blinkTint(context):colors.surface,
+          borderRadius:BorderRadius.circular(14),child:ListTile(
+            onTap:()=>_open(item),leading:CircleAvatar(backgroundColor:colors.surfaceContainerHighest,
+              child:Icon(_icon(field(item,'category')),color:colors.primary)),
+            title:Text(field(item,'title'),style:TextStyle(fontWeight:item['readAt']==null?FontWeight.w800:FontWeight.w500)),
+            subtitle:Text(field(item,'detail')+'\n'+_time(field(item,'createdAt')),style:TextStyle(color:colors.onSurfaceVariant,fontSize:12)),
+            isThreeLine:true,trailing:item['readAt']==null?Icon(Icons.circle,size:9,color:colors.primary):const Icon(Icons.chevron_right_rounded),
+          ))),
+        if(cursor!=null)TextButton(onPressed:moreBusy?null:()=>_load(more:true),child:Text(moreBusy?'Loading…':'Load older notifications')),
+      ])));
+  }
+  String _time(String raw){
+    final date=DateTime.tryParse(raw)?.toLocal();if(date==null)return '';
+    final ago=DateTime.now().difference(date);
+    if(ago.inMinutes<1)return 'Just now';
+    if(ago.inHours<1)return '${ago.inMinutes}m ago';
+    if(ago.inDays<1)return '${ago.inHours}h ago';
+    return '${date.day}/${date.month}/${date.year}';
+  }
 }
 
 /// Matches Web's saved light/dark appearance while keeping Blink Orange.
