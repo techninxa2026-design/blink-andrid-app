@@ -105,7 +105,8 @@ void main() {
           expect(find.text(emoji), findsOneWidget);
         }
         await tester.tapAt(const Offset(10, 10));
-        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.byKey(const ValueKey('blink-reaction-dismiss')), findsNothing);
         expect(find.byTooltip('Close Moments'), findsOneWidget);
         final viewer = tester.widget<PageView>(
           find.byKey(const ValueKey('blink-moment-story-viewer')));

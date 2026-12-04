@@ -576,7 +576,7 @@ class _ReelFullScreenState extends State<ReelFullScreen>
                     currentReaction: _reaction,
                     allowRemove: true,
                     onSelected: _setReelReaction,
-                    child: Tooltip(message: 'React to Reel', child: _action(
+                    child: Tooltip(message: 'React to Reel', triggerMode: TooltipTriggerMode.manual, child: _action(
                       Icons.thumb_up_outlined,
                       _reactionCount == 0 ? 'React' : '$_reactionCount', null,
                       emoji: _reaction,

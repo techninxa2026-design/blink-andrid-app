@@ -60,4 +60,48 @@ void main() {
       expect(selected, '🔥');
       expect(tester.takeException(), isNull);
     });
+
+  testWidgets('fast hold, slide, highlight and release selects exactly once', (tester) async {
+    final chosen = <String>[];
+    await tester.pumpWidget(MaterialApp(home:Scaffold(body:Center(
+      child:BlinkReactionDock(reactions:blinkSocialReactions,
+        onSelected:chosen.add,child:const SizedBox(width:60,height:50,
+          child:Icon(Icons.thumb_up_outlined))),
+    ))));
+    final gesture=await tester.startGesture(tester.getCenter(find.byIcon(Icons.thumb_up_outlined)));
+    await tester.pump(const Duration(milliseconds:240));
+    await tester.pump(const Duration(milliseconds:240));
+    expect(find.text('❤️'),findsOneWidget);
+    expect(chosen,isEmpty);
+    await gesture.moveTo(tester.getCenter(find.text('❤️')));
+    await tester.pump(const Duration(milliseconds:160));
+    expect(find.text('Love'),findsOneWidget);
+    await gesture.moveTo(tester.getCenter(find.text('😂')));
+    await tester.pump(const Duration(milliseconds:160));
+    expect(find.text('Haha'),findsOneWidget);
+    expect(chosen,isEmpty);
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(chosen,['😂']);
+    expect(find.byKey(const ValueKey('blink-reaction-dismiss')),findsNothing);
+    expect(tester.takeException(),isNull);
+  });
+
+  testWidgets('slide away cancels without sending a reaction', (tester) async {
+    final chosen=<String>[];
+    await tester.pumpWidget(MaterialApp(home:Scaffold(body:Center(
+      child:BlinkReactionDock(reactions:blinkSocialReactions,onSelected:chosen.add,
+        child:const SizedBox(width:60,height:50,child:Icon(Icons.thumb_up_outlined))),
+    ))));
+    final gesture=await tester.startGesture(tester.getCenter(find.byIcon(Icons.thumb_up_outlined)));
+    await tester.pump(const Duration(milliseconds:500));
+    await tester.pump(const Duration(milliseconds:250));
+    await gesture.moveTo(tester.getCenter(find.text('❤️')));
+    await tester.pump(const Duration(milliseconds:160));
+    await gesture.moveTo(const Offset(10,10));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(chosen,isEmpty);
+    expect(find.byKey(const ValueKey('blink-reaction-dismiss')),findsNothing);
+  });
 }

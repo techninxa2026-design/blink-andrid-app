@@ -570,6 +570,7 @@ class _BlinkLiveMomentCardState extends State<BlinkLiveMomentCard>
     padding: const EdgeInsets.only(bottom: 7),
     child: Tooltip(
       message: tooltip ?? label,
+      triggerMode: onPressed == null ? TooltipTriggerMode.manual : null,
       child: Material(
         key: tileKey,
         color: Colors.transparent,

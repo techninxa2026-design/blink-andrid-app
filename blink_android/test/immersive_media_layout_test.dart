@@ -47,7 +47,8 @@ void main() {
         expect(find.text(emoji), findsOneWidget);
       }
       await tester.tapAt(const Offset(5, 5));
-      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byKey(const ValueKey('blink-reaction-dismiss')), findsNothing);
       expect(find.text('Read more'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.tap(find.text('Read more'));
