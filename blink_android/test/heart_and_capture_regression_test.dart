@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import '../lib/core/photo_orientation.dart';
-import '../lib/screens/live_activities.dart';
+import 'package:blink_android/core/photo_orientation.dart';
+import 'package:blink_android/screens/live_activities.dart';
 
 void main() {
   test('captured portrait orientation is baked into pixels only once', () {
