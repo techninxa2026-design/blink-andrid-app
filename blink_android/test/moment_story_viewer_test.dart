@@ -1,6 +1,7 @@
 import 'package:blink_android/core/blink_home_api.dart';
 import 'package:blink_android/screens/blink_moment_story_gallery.dart';
 import 'package:flutter/material.dart';
+import 'package:blink_android/widgets/blink_reaction_dock.dart';
 import 'package:blink_android/widgets/blink_heart_flight.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -77,7 +78,7 @@ void main() {
     );
   }
 
-  testWidgets('full-screen Moment viewer provides all five actions',
+  testWidgets('full-screen Moment viewer provides unified React, comments, BP and Share',
       (tester) async {
         tester.view.physicalSize = const Size(320, 640);
         tester.view.devicePixelRatio = 1;
@@ -92,11 +93,12 @@ void main() {
           ),
         ));
         await tester.pump();
-        expect(find.byTooltip('Like Moment'), findsOneWidget);
+        expect(find.byTooltip('Like Moment'), findsNothing);
+        expect(find.byType(BlinkReactionDock), findsOneWidget);
         expect(find.byTooltip('Comments'), findsOneWidget);
         expect(find.byTooltip('Give Blink Points'), findsOneWidget);
         expect(find.byTooltip('Share'), findsOneWidget);
-        expect(find.byTooltip('React'), findsOneWidget);
+        expect(find.byTooltip('React to Moment · hold for more'), findsOneWidget);
         expect(find.byTooltip('Close Moments'), findsOneWidget);
         final viewer = tester.widget<PageView>(
           find.byKey(const ValueKey('blink-moment-story-viewer')));
@@ -148,7 +150,7 @@ void main() {
       expect(burst.progress.value, greaterThan(0));
       expect(burst.progress.value, lessThan(1));
       expect(burst.origin.dx, closeTo(mediaPoint.dx, 18));
-      // The particles move to the right-side Like action, not a random spot.
+      // The particles move to the right-side unified React action, not a random spot.
       expect(burst.destination.dx, greaterThan(210));
       expect(tester.takeException(), isNull);
     },
