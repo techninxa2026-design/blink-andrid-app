@@ -45,8 +45,8 @@ class _LiveInboxState extends State<LiveInboxScreen>
     _presenceRefresh = Timer.periodic(const Duration(seconds: 25), (_) {
       if (_foreground) _refreshPresence();
     });
-    _conversationRefresh = Timer.periodic(const Duration(seconds: 7), (_) {
-      if (_foreground) _load();
+    _conversationRefresh = Timer.periodic(const Duration(seconds: 4), (_) {
+      if (_foreground && ModalRoute.of(context)?.isCurrent == true) _load();
     });
   }
 
@@ -183,7 +183,7 @@ class _LiveInboxState extends State<LiveInboxScreen>
               color: BlinkColors.muted, fontSize: 11)),
         ]),
       ),
-      SizedBox(height: 112,
+      SizedBox(height: 93,
         child: friendsLoading
           ? const Center(child: CircularProgressIndicator(
               strokeWidth: 2, color: BlinkColors.orange))
@@ -302,7 +302,7 @@ class _LiveInboxState extends State<LiveInboxScreen>
       body: Column(children: [
         if (MediaQuery.viewInsetsOf(context).bottom == 0) ...[
           const SizedBox(height: 6),
-          _friendStrip(),
+          if (friends.isNotEmpty) _friendStrip(),
           const Divider(height: 1, color: Color(0xFFF1E2D7)),
         ],
         Padding(
@@ -534,8 +534,8 @@ class _LiveChatState extends State<LiveChatScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _load();
-    timer = Timer.periodic(const Duration(seconds: 4), (_) {
-      if (_foreground) _load(silent: true);
+    timer = Timer.periodic(const Duration(seconds: 2), (_) {
+      if (_foreground && ModalRoute.of(context)?.isCurrent == true) _load(silent: true);
     });
   }
 
@@ -577,7 +577,7 @@ class _LiveChatState extends State<LiveChatScreen>
         loading = false;
       });
       // Read receipts stay in sync for both Android and Web.
-      if (_foreground && marker != _lastReadMarker) {
+      if (_foreground && ModalRoute.of(context)?.isCurrent == true && marker != _lastReadMarker) {
         _lastReadMarker = marker;
         try {
           await LiveApi.call('POST',
@@ -993,21 +993,14 @@ class _LiveChatState extends State<LiveChatScreen>
       child:Container(margin:const EdgeInsets.symmetric(vertical:5,horizontal:12),
         constraints:BoxConstraints(maxWidth:MediaQuery.sizeOf(context).width*.82),
         decoration:BoxDecoration(
-          gradient:LinearGradient(
-            begin:Alignment.topLeft,end:Alignment.bottomRight,
-            colors:own
-              ?[const Color(0xFFFFE6D3),const Color(0xFFFFCFAE)]
-              :[Colors.white,const Color(0xFFF8F6F7)]),
+          color:own ? BlinkColors.orangeSoft : Theme.of(context).colorScheme.surfaceContainerHighest,
           borderRadius:BorderRadius.only(
             topLeft:const Radius.circular(21),
             topRight:const Radius.circular(21),
             bottomLeft:Radius.circular(own?21:5),
             bottomRight:Radius.circular(own?5:21)),
-          border:Border.all(color:own
-            ?const Color(0xFFFFBA94):const Color(0xFFEAE5E5)),
-          boxShadow:const [BoxShadow(
-            color:Color(0x0D333333),blurRadius:14,offset:Offset(0,5))]),
-        padding:const EdgeInsets.fromLTRB(13,11,13,8),
+        ),
+        padding:const EdgeInsets.fromLTRB(12,9,12,5),
         child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           if(removed)const Text('Message removed',style:TextStyle(fontStyle:FontStyle.italic))
           else if(reel!=null)InkWell(
@@ -1028,7 +1021,7 @@ class _LiveChatState extends State<LiveChatScreen>
           Wrap(spacing:1,runSpacing:0,crossAxisAlignment:WrapCrossAlignment.center,children:[
             if(!removed)PopupMenuButton<String>(tooltip:'Message actions',
               icon:const Icon(Icons.more_horiz,size:18),
-              onSelected:(action)=>_messageAction(action,m),
+              onSelected:(action)=> action=='react' ? _action('POST','/inbox/messages/'+Uri.encodeComponent(field(m,'id'))+'/reaction',{'emoji':'❤️'}) : _messageAction(action,m),
               itemBuilder:(_)=>[
                 const PopupMenuItem(value:'reply',child:Text('Reply')),
                 const PopupMenuItem(value:'forward',child:Text('Forward')),
@@ -1036,14 +1029,9 @@ class _LiveChatState extends State<LiveChatScreen>
                 if(own)const PopupMenuItem(value:'edit',child:Text('Edit')),
                 if(own)const PopupMenuItem(value:'unsend',child:Text('Unsend')),
                 const PopupMenuItem(value:'hide',child:Text('Hide')),
+                const PopupMenuItem(value:'react',child:Text('React ❤️')),
               ]),
-            if(!removed)TextButton(onPressed:()=>_action('POST','/inbox/messages/'+
-              Uri.encodeComponent(field(m,'id'))+'/reaction',{'emoji':'❤️'}),
-              child:const Text('❤️',style:TextStyle(fontSize:11))),
-            if(own&&!removed)TextButton(onPressed:()=>_action('POST','/inbox/messages/${field(m,'id')}/unsend'),
-              child:const Text('Unsend',style:TextStyle(fontSize:11))),
-            TextButton(onPressed:()=>_action('DELETE','/inbox/messages/${field(m,'id')}'),
-              child:const Text('Hide',style:TextStyle(fontSize:11))),
+            Text((DateTime.tryParse(field(m,'createdAt'))?.toLocal().toString().substring(11,16) ?? ''),style:const TextStyle(fontSize:10,color:BlinkColors.muted)),
           ]),
         ]),
       ),
@@ -1129,6 +1117,7 @@ class _LiveChatState extends State<LiveChatScreen>
       if(error!=null)liveError(error,()=>_load()),
       Expanded(child:loading?const Center(child:CircularProgressIndicator()):
         RefreshIndicator(onRefresh:_load,child:ListView.builder(
+          reverse: true,
           physics: const AlwaysScrollableScrollPhysics(),
           itemCount:messages.isEmpty ? 1 : messages.length,
           itemBuilder:(_,i)=>messages.isEmpty
@@ -1137,9 +1126,7 @@ class _LiveChatState extends State<LiveChatScreen>
                 subtitle: 'Say hello, share a moment or send a voice message.',
                 icon: Icons.chat_bubble_outline_rounded,
                 mood: BlinkMood.community)
-            : BlinkReveal(
-                delay: Duration(milliseconds: (i % 5) * 32),
-                child: _message(obj(messages[i])))))),
+            : _message(obj(messages[messages.length-1-i]))))),
       SafeArea(top:false,child:Container(
         margin:const EdgeInsets.fromLTRB(9,7,9,10),
         padding:const EdgeInsets.fromLTRB(4,5,5,5),

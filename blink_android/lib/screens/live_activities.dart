@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'live_people.dart' show LivePublicProfileScreen;
 import '../core/foreground_sync.dart';
 import 'package:flutter/material.dart';
 import '../core/blink_auth_api.dart';
@@ -688,255 +690,267 @@ class _SecretsState extends State<LiveSecretsScreen> with ForegroundSync<LiveSec
   }
 }
 
-class LiveHeartsScreen extends StatefulWidget{
-  const LiveHeartsScreen({super.key});
-  @override State<LiveHeartsScreen> createState()=>_HeartsState();
-}
-class _HeartsState extends State<LiveHeartsScreen> with ForegroundSync<LiveHeartsScreen> {
-  int _syncLoadGeneration = 0;
-  @override
-  Future<void> refreshFromServer() => _load();
-  List<dynamic> incoming=[],sent=[];String? error;bool loading=true;
-  @override void initState(){super.initState();_load();}
-  Future<void> _load() async {
-    final request = ++_syncLoadGeneration;
-    try{final results=await Future.wait([LiveApi.call('GET','/hearts/incoming'),LiveApi.call('GET','/hearts/sent')]);
-      if (mounted && request == _syncLoadGeneration)setState((){incoming=arr(results[0]);sent=arr(results[1]);error=null;loading=false;});}
-    catch(e){if (mounted && request == _syncLoadGeneration)setState((){error=e.toString();loading=false;});}
-  }
-  Future<void> _send()async{
-    final search=TextEditingController();final message=TextEditingController();
-    List<dynamic> found=[];String? selectedId;
-    final data=await showDialog<Map<String,String>>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,update)=>BlinkFormDialog(
-      title:'Send an anonymous Heart',
-      subtitle:'Choose a Blink member and write a private note.',
-      icon:Icons.favorite_border_rounded,
-      content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
-        TextField(controller:search,decoration:InputDecoration(labelText:'Find member',
-          suffixIcon:IconButton(icon:const Icon(Icons.search),onPressed:()async{
-            try{final r=arr(await LiveApi.call('GET','/hearts/people?search=${Uri.encodeQueryComponent(search.text.trim())}'));
-              if(ctx.mounted)update(()=>found=r);
-            }catch(e){if(ctx.mounted)liveNotice(ctx,e.toString());}
-          }))),
-        const SizedBox(height:12),
-        ...found.map((u)=>RadioListTile<String>(title:Text(field(u,'name')),value:field(u,'id'),
-          groupValue:selectedId,onChanged:(v)=>update(()=>selectedId=v))),
-        TextField(controller:message,maxLines:4,maxLength:2000,
-          textCapitalization:TextCapitalization.sentences,
-          onChanged:(_)=>update((){}),
-          decoration:const InputDecoration(labelText:'Your private Heart message',alignLabelWithHint:true)),
-      ])),
-      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel')),
-        FilledButton(onPressed:selectedId==null||message.text.trim().isEmpty?null:()=>Navigator.pop(ctx,{'receiverId':selectedId!,'text':message.text.trim()}),
-          child:const Text('Send Heart'))],
-    )));
-    search.dispose();message.dispose();
-    if(data==null)return;
-    try{await LiveApi.call('POST','/hearts',data);await _load();}
-    catch(e){if(mounted)liveNotice(context,e.toString());}
-  }
-  @override Widget build(BuildContext context)=>Scaffold(
-    appBar:AppBar(title:const BlinkBrandedTitle('Blink Hearts'),actions:[
-      IconButton(tooltip:'Send Heart',onPressed:_send,icon:const Icon(Icons.favorite_border))]),
-    body:loading?const Center(child:CircularProgressIndicator()):error!=null?liveError(error,_load):
-    RefreshIndicator(onRefresh:_load,child:ListView(padding:const EdgeInsets.all(12),children:[
-      const BlinkFeatureHero(
-        eyebrow:'WHAT THE HEART HAS TO SAY',
-        title:'Messages with meaning.',
-        subtitle:'Send a little kindness, keep it private, and connect more deeply.',
-        icon:Icons.favorite_rounded,
-        mood:BlinkMood.community,
-        margin:EdgeInsets.fromLTRB(0,0,0,18),
-      ),
-      const BlinkSectionBand(
-        eyebrow: 'JUST FOR YOU', title: 'Received Hearts',
-        subtitle: 'Personal notes and meaningful connections',
-        mood: BlinkMood.community, icon: Icons.mark_email_unread_outlined,
-        padding: EdgeInsets.fromLTRB(4, 12, 4, 10)),
-      ...incoming.map((x)=>_heartTile(x)),
-      const SizedBox(height:14),
-      const BlinkSectionBand(
-        eyebrow: 'FROM YOUR HEART', title: 'Sent Hearts',
-        subtitle: 'Thoughtful messages you have shared',
-        mood: BlinkMood.community, icon: Icons.send_rounded,
-        padding: EdgeInsets.fromLTRB(4, 8, 4, 10)),
-      ...sent.map((x)=>_heartTile(x)),
-      if(incoming.isEmpty&&sent.isEmpty)
-        BlinkExperienceState(
-          title: 'Your Heart space is ready',
-          subtitle: 'Send your first Heart to someone who matters.',
-          icon: Icons.favorite_border_rounded,
-          mood: BlinkMood.community,
-          action: _send,
-          actionLabel: 'Send a Heart'),
-    ])),
-  );
-  Widget _heartTile(dynamic value){final heart=obj(value);final id=field(heart,'id');
-    return BlinkProListCard(
-      icon:Icons.favorite_border_rounded,
-      eyebrow:heart['side']=='incoming'?'RECEIVED HEART':'SENT HEART',
-      title:field(heart['person'],'name',heart['side']=='incoming'?'Anonymous sender':'Blink member'),
-      subtitle:heart['side']=='incoming'
-        ?'A private note from a Blink member':'Your personal Heart conversation',
-      badges:[BlinkInfoPill(field(heart,'status','PENDING'),
-        icon:Icons.favorite_outline,highlight:true)],
-      onTap:()=>Navigator.push(context,MaterialPageRoute<void>(
-        builder:(_)=>LiveHeartThreadScreen(id:id))).then((_){_load();}),
-    );
-  }
+String heartDisplayName(Map<String,dynamic> heart) {
+  if (heart['side'] == 'incoming' && heart['revealed'] != true) return 'Anonymous sender';
+  return field(heart['person'], 'name', 'Blink member');
 }
 
-class LiveHeartThreadScreen extends StatefulWidget{
+class LiveHeartsScreen extends StatefulWidget {
+  const LiveHeartsScreen({super.key});
+  @override State<LiveHeartsScreen> createState() => _HeartsState();
+}
+class _HeartsState extends State<LiveHeartsScreen> with ForegroundSync<LiveHeartsScreen> {
+  int _generation = 0;
+  List<dynamic> threads = [];
+  String? error;
+  bool loading = true;
+  @override int get syncIntervalSeconds => 2;
+  @override Future<void> refreshFromServer() => _load();
+  @override void initState(){super.initState(); _load();}
+  Future<void> _load() async {
+    final request = ++_generation;
+    try {
+      final result = await Future.wait([LiveApi.call('GET','/hearts/incoming'), LiveApi.call('GET','/hearts/sent')]);
+      final rows = [...arr(result[0]), ...arr(result[1])];
+      rows.sort((a,b) => field(b,'updatedAt').compareTo(field(a,'updatedAt')));
+      if(mounted && request == _generation) setState(() {threads=rows; loading=false; error=null;});
+    } catch(e) {
+      if(mounted && request == _generation) setState(() {if(threads.isEmpty) error=e.toString(); loading=false;});
+    }
+  }
+  Future<void> _send() async {
+    final id = await Navigator.push<String>(context, MaterialPageRoute(builder: (_) => const _HeartComposer()));
+    if (!mounted || id == null) return;
+    await _load();
+    if (!mounted) return;
+    await _open(id);
+  }
+  Future<void> _open(String id) async {
+    if (id.isEmpty) return;
+    await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => LiveHeartThreadScreen(id:id)));
+    if(mounted) await _load();
+  }
+  @override Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const BlinkBrandedTitle('Hearts'), actions: [
+      IconButton(tooltip:'New Heart', onPressed:_send, icon:const Icon(Icons.edit_outlined)),
+    ]),
+    body: RefreshIndicator(onRefresh:_load, child: ListView(
+      physics:const AlwaysScrollableScrollPhysics(),
+      padding:const EdgeInsets.fromLTRB(16,12,16,90), children:[
+        Container(padding:const EdgeInsets.all(12),
+          decoration:BoxDecoration(color:BlinkColors.orangeSoft,borderRadius:BorderRadius.circular(16)),
+          child:Row(children:[
+            const Icon(Icons.favorite_rounded,color:BlinkColors.orange,size:26),
+            const SizedBox(width:12),
+            Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              Text('Messages with meaning',style:Theme.of(context).textTheme.titleMedium),
+              const Text('Private until you choose to reveal.',style:TextStyle(fontSize:12)),
+            ])),
+          ])),
+        const SizedBox(height:16),
+        Text('Conversations',style:Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height:8),
+        if(loading) const Center(child:Padding(padding:EdgeInsets.all(24),child:CircularProgressIndicator())),
+        if(error != null) liveError(error,_load),
+        if(!loading && error==null && threads.isEmpty)
+          const Padding(padding:EdgeInsets.all(20),child:Text('No Hearts yet. Start a private conversation.',textAlign:TextAlign.center)),
+        ...threads.map((raw) {
+          final h=obj(raw), messages=arr(obj(raw)['messages']);
+          final last=messages.isEmpty? <String,dynamic>{}:obj(messages.last);
+          final incoming=h['side']=='incoming';
+          final status=field(h,'status','PENDING');
+          final name=heartDisplayName(h);
+          return ListTile(
+            contentPadding:const EdgeInsets.symmetric(vertical:5,horizontal:0),
+            leading:incoming && h['revealed']!=true
+              ? const CircleAvatar(backgroundColor:BlinkColors.orangeSoft,child:Icon(Icons.favorite_border,color:BlinkColors.orange))
+              :liveAvatar(h['person']),
+            title:Text(name,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.w700)),
+            subtitle:Text((last['fromMe']==true?'You: ':'')+field(last,'text','Private Heart'),maxLines:2,overflow:TextOverflow.ellipsis),
+            trailing:Column(mainAxisAlignment:MainAxisAlignment.center,crossAxisAlignment:CrossAxisAlignment.end,children:[
+              Text(incoming?'Received':'Sent',style:const TextStyle(fontSize:10,color:BlinkColors.muted)),
+              Text(status=='ACCEPTED'?(h['revealed']==true?'Revealed':'Accepted'):status=='DECLINED'?'Declined':'Pending',
+                style:const TextStyle(fontSize:11,color:BlinkColors.orangeDark,fontWeight:FontWeight.w700)),
+            ]),
+            onTap:()=>_open(field(h,'id')),
+          );
+        }),
+      ])),
+    floatingActionButton:FloatingActionButton.extended(onPressed:_send,icon:const Icon(Icons.favorite_border),label:const Text('Send Heart')),
+  );
+}
+
+class _HeartComposer extends StatefulWidget {
+  const _HeartComposer();
+  @override State<_HeartComposer> createState()=>_HeartComposerState();
+}
+class _HeartComposerState extends State<_HeartComposer> {
+  final search=TextEditingController(), message=TextEditingController();
+  Timer? _debounce;
+  int _generation=0;
+  List<dynamic> found=[];
+  Map<String,dynamic>? selected;
+  bool searching=false,sending=false;
+  String? error;
+  @override void dispose(){_debounce?.cancel();search.dispose();message.dispose();super.dispose();}
+  void _search(String value) {
+    _debounce?.cancel();
+    final request=++_generation;
+    setState(() {found=[]; error=null; searching=value.trim().length>=2;});
+    if(value.trim().length<2)return;
+    _debounce=Timer(const Duration(milliseconds:350),() async{
+      try{
+        final rows=arr(await LiveApi.call('GET','/hearts/people?search='+Uri.encodeQueryComponent(value.trim())));
+        if(mounted&&request==_generation)setState((){found=rows;searching=false;});
+      }catch(e){if(mounted&&request==_generation)setState((){error=e.toString();searching=false;});}
+    });
+  }
+  Future<void> _send() async {
+    if(sending||selected==null||message.text.trim().isEmpty)return;
+    setState(()=>sending=true);
+    try{
+      final data=obj(await LiveApi.call('POST','/hearts',{'receiverId':field(selected,'id'),'text':message.text.trim()}));
+      if(mounted)Navigator.pop(context,field(data,'id'));
+    }catch(e){if(mounted)setState((){error=e.toString();sending=false;});}
+  }
+  @override Widget build(BuildContext context)=>Scaffold(
+    appBar:AppBar(title:const Text('New Heart')),
+    body:SafeArea(child:ListView(padding:const EdgeInsets.all(18),children:[
+      const Text('To',style:TextStyle(fontWeight:FontWeight.w700,fontSize:16)),
+      const SizedBox(height:8),
+      if(selected==null)...[
+        TextField(controller:search,onChanged:_search,decoration:const InputDecoration(hintText:'Search a Blink member',prefixIcon:Icon(Icons.search))),
+        if(searching)const LinearProgressIndicator(),
+        if(!searching&&search.text.trim().length>=2&&found.isEmpty)const Padding(padding:EdgeInsets.all(12),child:Text('No matching members.')),
+        ...found.map((raw)=>ListTile(leading:liveAvatar(raw),title:Text(field(raw,'name')),trailing:const Icon(Icons.chevron_right),
+          onTap:()=>setState(()=>selected=obj(raw)))),
+      ]else ListTile(contentPadding:EdgeInsets.zero,leading:liveAvatar(selected),title:Text(field(selected,'name')),
+        trailing:IconButton(tooltip:'Change recipient',onPressed:()=>setState(()=>selected=null),icon:const Icon(Icons.close))),
+      const SizedBox(height:20),
+      const Text('Your message',style:TextStyle(fontWeight:FontWeight.w700,fontSize:16)),
+      const SizedBox(height:8),
+      TextField(controller:message,onChanged:(_)=>setState((){}),maxLength:2000,minLines:5,maxLines:9,
+        textCapitalization:TextCapitalization.sentences,decoration:const InputDecoration(hintText:'Write something from the heart...',alignLabelWithHint:true)),
+      const ListTile(contentPadding:EdgeInsets.zero,leading:Icon(Icons.lock_outline),title:Text('Sent anonymously'),subtitle:Text('Only you can reveal your identity after acceptance.')),
+      if(error!=null)Text(error!,style:TextStyle(color:Theme.of(context).colorScheme.error)),
+      const SizedBox(height:12),
+      FilledButton.icon(onPressed:sending||selected==null||message.text.trim().isEmpty?null:_send,
+        icon:const Icon(Icons.favorite_border),label:Text(sending?'Sending…':'Send anonymously')),
+    ])),
+  );
+}
+
+class LiveHeartThreadScreen extends StatefulWidget {
   final String id;
   const LiveHeartThreadScreen({super.key,required this.id});
   @override State<LiveHeartThreadScreen> createState()=>_HeartThreadState();
 }
 class _HeartThreadState extends State<LiveHeartThreadScreen> with ForegroundSync<LiveHeartThreadScreen> {
-  int _syncLoadGeneration = 0;
-  @override
-  Future<void> refreshFromServer() => _load();
-  final message=TextEditingController();Map<String,dynamic> data={};String? error;
+  int _generation=0;
+  final message=TextEditingController();
+  Map<String,dynamic> data={};
+  String? error;
+  bool busy=false;
+  @override int get syncIntervalSeconds=>2;
+  @override Future<void> refreshFromServer() async {if(!busy)await _load();}
   @override void initState(){super.initState();_load();}
   @override void dispose(){message.dispose();super.dispose();}
+  String get _path=>'/hearts/'+Uri.encodeComponent(widget.id);
   Future<void> _load() async {
-    final request = ++_syncLoadGeneration;
-    try{final r=obj(await LiveApi.call('GET','/hearts/${Uri.encodeComponent(widget.id)}'));
-      if (mounted && request == _syncLoadGeneration)setState((){data=r;error=null;});}
-    catch(e){if (mounted && request == _syncLoadGeneration)setState(()=>error=e.toString());}
+    final request=++_generation;
+    try{
+      final value=obj(await LiveApi.call('GET',_path));
+      if(mounted&&request==_generation)setState((){data=value;error=null;});
+    }catch(e){if(mounted&&request==_generation&&data.isEmpty)setState(()=>error=e.toString());}
   }
-  Future<void> _action(String suffix,[Map<String,dynamic>? body])async{
-    try{await LiveApi.call('POST','/hearts/${widget.id}/$suffix',body);await _load();}
-    catch(e){if(mounted)liveNotice(context,e.toString());}
+  Future<bool> _action(String suffix,[Map<String,dynamic>? body])async{
+    if(busy)return false;
+    setState(()=>busy=true);
+    ++_generation;
+    try{await LiveApi.call('POST','$_path/$suffix',body);await _load();return true;}
+    catch(e){if(mounted)liveNotice(context,e.toString());return false;}
+    finally{if(mounted)setState(()=>busy=false);}
   }
-
+  Future<void> _confirm(String action)async{
+    final reveal=action=='reveal';
+    final yes=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:Text(reveal?'Reveal your identity?':'Block this sender?'),
+      content:Text(reveal?'Your name, photo and profile will become permanently visible to this recipient. This cannot be undone.':'They will no longer be able to send you Hearts.'),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),
+        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(reveal?'Reveal me':'Block'))]));
+    if(yes==true&&mounted)await _action(action);
+  }
   Future<void> _editMessage(dynamic raw)async{
-    final item=obj(raw),id=field(item,'id');
-    if(id.isEmpty||item['fromMe']!=true)return;
+    final item=obj(raw),id=field(raw,'id');
+    if(id.isEmpty||item['fromMe']!=true||busy)return;
     final controller=TextEditingController(text:field(item,'text'));
     final edited=await showDialog<String>(context:context,builder:(ctx)=>AlertDialog(
-      title:const Text('Edit Heart message'),
-      content:TextField(controller:controller,maxLength:2000,maxLines:4,
-        decoration:const InputDecoration(labelText:'Your Heart message')),
+      title:const Text('Edit message'),content:TextField(controller:controller,maxLength:2000,maxLines:4),
       actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel')),
         FilledButton(onPressed:()=>Navigator.pop(ctx,controller.text.trim()),child:const Text('Save'))]));
     controller.dispose();
-    if(edited==null||edited.isEmpty)return;
-    try{
-      await LiveApi.call('PATCH','/hearts/'+Uri.encodeComponent(widget.id)+
-        '/messages/'+Uri.encodeComponent(id),{'text':edited});
-      await _load();
-    }catch(e){if(mounted)liveNotice(context,e.toString());}
+    if(edited==null||edited.isEmpty||!mounted)return;
+    setState(()=>busy=true);++_generation;
+    try{await LiveApi.call('PATCH','$_path/messages/'+Uri.encodeComponent(id),{'text':edited});await _load();}
+    catch(e){if(mounted)liveNotice(context,e.toString());}
+    finally{if(mounted)setState(()=>busy=false);}
   }
-
-  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const BlinkBrandedTitle('Heart conversation')),body:Column(children:[
-    if(error!=null)liveError(error,_load),
-    if(data['side']=='incoming'&&data['status']=='PENDING')
-      Row(mainAxisAlignment:MainAxisAlignment.center,children:[
-        TextButton(onPressed:()=>_action('respond',{'status':'ACCEPTED'}),child:const Text('Accept')),
-        TextButton(onPressed:()=>_action('respond',{'status':'DECLINED'}),child:const Text('Decline')),
-      ]),
-    if(data['side']=='sent'&&data['revealed']!=true)
-      TextButton(onPressed:()=>_action('reveal'),child:const Text('Reveal my identity')),
-    if(data['side']=='incoming'&&data['blockedByMe']!=true)
-      TextButton(onPressed:()=>_action('block'),child:const Text('Block sender')),
-    Expanded(child:ListView(
-      padding:const EdgeInsets.fromLTRB(13, 8, 13, 16),
-      children: [
-        const BlinkSectionBand(
-          eyebrow: 'ONE-TO-ONE HEARTS',
-          title: 'A meaningful conversation',
-          subtitle: 'Kind words, shared privately',
-          mood: BlinkMood.community,
-          icon: Icons.favorite_border_rounded,
-          padding: EdgeInsets.fromLTRB(0, 0, 0, 14)),
-        if(arr(data['messages']).isEmpty)
-          const BlinkExperienceState(
-            title: 'Your story starts here',
-            subtitle: 'Write a kind thought to begin.',
-            icon: Icons.forum_outlined,
-            mood: BlinkMood.community),
-        ...arr(data['messages']).map((raw) {
-          final item=obj(raw);
-          final mine=item['fromMe']==true;
-          return BlinkReveal(
-            child: Align(
-              alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
-              child: Container(
-                constraints: BoxConstraints(
-                  maxWidth: MediaQuery.sizeOf(context).width * .82),
-                margin: const EdgeInsets.only(bottom: 10),
-                padding: const EdgeInsets.fromLTRB(14, 11, 12, 10),
-                decoration: BoxDecoration(
-                  color: mine ? const Color(0xFFFFE4EA) : Colors.white,
-                  border: Border.all(color: mine
-                    ? const Color(0xFFFFBBCB) : const Color(0xFFFFE0DB)),
-                  borderRadius: BorderRadius.only(
-                    topLeft: Radius.circular(mine ? 17 : 5),
-                    topRight: Radius.circular(mine ? 5 : 17),
-                    bottomLeft: const Radius.circular(17),
-                    bottomRight: const Radius.circular(17))),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(field(item,'text'),
-                      style: const TextStyle(
-                        color: BlinkColors.ink,
-                        fontSize: 13, height: 1.5)),
-                    const SizedBox(height: 6),
-                    Row(mainAxisSize: MainAxisSize.min, children: [
-                      Text(mine ? 'YOU' : 'HEART',
-                        style: const TextStyle(
-                          color: Color(0xFFCF4C74),
-                          fontSize: 9.5,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 1)),
-                      if(item['editedAt']!=null) ...[
-                        const SizedBox(width: 8),
-                        const Text('Edited',
-                          style: TextStyle(color: BlinkColors.muted,
-                            fontSize: 10)),
-                      ],
-                      if(mine) ...[
-                        const SizedBox(width: 7),
-                        SizedBox(width: 30, height: 30,
-                          child: IconButton(
-                            tooltip: 'Edit Heart message',
-                            padding: EdgeInsets.zero,
-                            onPressed:()=>_editMessage(raw),
-                            icon: const Icon(Icons.edit_outlined,
-                              size: 17, color: Color(0xFFCF4C74)))),
-                      ],
-                    ]),
-                  ],
-                ),
-              ),
-            ),
-          );
-        }),
-      ],
-    )),
-    SafeArea(top:false,child:Padding(
-      padding:const EdgeInsets.fromLTRB(11, 7, 11, 12),
+  @override Widget build(BuildContext context){
+    final incoming=data['side']=='incoming', accepted=data['status']=='ACCEPTED', revealed=data['revealed']==true;
+    final blocked=data['blockedByMe']==true;
+    final name=heartDisplayName(data), person=obj(data['person']);
+    final canProfile=(!incoming||revealed)&&field(person,'id').isNotEmpty;
+    final messages=arr(data['messages']);
+    return Scaffold(appBar:AppBar(title:InkWell(onTap:canProfile?()=>Navigator.push(context,MaterialPageRoute<void>(
+      builder:(_)=>LivePublicProfileScreen(userId:field(person,'id')))):null,
       child:Row(children:[
-        Expanded(child:TextField(
-          controller:message, minLines:1, maxLines:4,
-          decoration:const InputDecoration(
-            hintText:'Write a Heart reply...',
-            prefixIcon:Icon(Icons.favorite_border_rounded)))),
-        const SizedBox(width:7),
-        ValueListenableBuilder<TextEditingValue>(
-          valueListenable:message,
-          builder:(context,value,_)=>IconButton.filled(
-            tooltip:'Send Heart reply',
-            onPressed:value.text.trim().isEmpty ? null : () async {
-              await _action('messages',{'text':message.text.trim()});
-              message.clear();
-            },
-            icon:const Icon(Icons.arrow_upward_rounded)),
-        ),
+        if(canProfile)liveAvatar(person,radius:17) else const CircleAvatar(radius:17,child:Icon(Icons.favorite_border,size:19)),
+        const SizedBox(width:9),
+        Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Text(data.isEmpty?'Heart conversation':name,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:16)),
+          Text(revealed?'Identity revealed':incoming?'Anonymous sender':'Your identity is private',style:const TextStyle(fontSize:11,color:BlinkColors.muted)),
+        ])),
+      ])),actions:[
+        if(incoming&&!blocked)IconButton(tooltip:'Block sender',onPressed:busy?null:()=>_confirm('block'),icon:const Icon(Icons.block_outlined)),
       ]),
-    )),
-  ]));
+      body:Column(children:[
+        if(error!=null)liveError(error,_load),
+        if(data.isEmpty&&error==null)const LinearProgressIndicator(),
+        if(incoming&&data['status']=='PENDING'&&!blocked)Padding(padding:const EdgeInsets.all(12),child:Column(children:[
+          const Text('Accept this Heart to reply privately.'),
+          Row(children:[
+            Expanded(child:OutlinedButton(onPressed:busy?null:()=>_action('respond',{'status':'DECLINED'}),child:const Text('Decline'))),
+            const SizedBox(width:8),
+            Expanded(child:FilledButton(onPressed:busy?null:()=>_action('respond',{'status':'ACCEPTED'}),child:const Text('Accept'))),
+          ]),
+        ])),
+        if(!incoming&&accepted&&!revealed)TextButton.icon(onPressed:busy?null:()=>_confirm('reveal'),
+          icon:const Icon(Icons.visibility_outlined),label:const Text('Reveal my Blink identity')),
+        if(blocked)const Padding(padding:EdgeInsets.all(12),child:Text('Sender blocked.')),
+        Expanded(child:ListView.builder(reverse:true,padding:const EdgeInsets.all(12),itemCount:messages.length,itemBuilder:(_,i){
+          final item=obj(messages[messages.length-1-i]),mine=item['fromMe']==true;
+          return Align(alignment:mine?Alignment.centerRight:Alignment.centerLeft,child:GestureDetector(
+            onLongPress:mine?()=>_editMessage(item):null,
+            child:Container(margin:const EdgeInsets.symmetric(vertical:4),padding:const EdgeInsets.all(12),
+              constraints:BoxConstraints(maxWidth:MediaQuery.sizeOf(context).width*.79),
+              decoration:BoxDecoration(color:mine?BlinkColors.orangeSoft:Theme.of(context).colorScheme.surfaceContainerHighest,borderRadius:BorderRadius.circular(17)),
+              child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                Text(field(item,'text'),style:const TextStyle(fontSize:14,height:1.4)),
+                if(item['editedAt']!=null)const Text('Edited',style:TextStyle(fontSize:10,color:BlinkColors.muted)),
+              ])),
+          ));
+        })),
+        if(data.isNotEmpty&&!blocked&&(!incoming||accepted))SafeArea(top:false,child:Padding(padding:const EdgeInsets.all(9),child:Row(children:[
+          Expanded(child:TextField(controller:message,minLines:1,maxLines:4,maxLength:2000,decoration:const InputDecoration(hintText:'Write a message…',counterText:''))),
+          const SizedBox(width:7),
+          ValueListenableBuilder<TextEditingValue>(valueListenable:message,builder:(_,value,__)=>IconButton.filled(
+            tooltip:'Send Heart reply',onPressed:busy||value.text.trim().isEmpty?null:()async{
+              final text=message.text.trim();
+              if(await _action('messages',{'text':text})&&mounted&&message.text.trim()==text)message.clear();
+            },icon:const Icon(Icons.send_rounded))),
+        ]))),
+      ]));
+  }
 }
 
 class LiveIrlScreen extends StatefulWidget{
