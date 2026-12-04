@@ -99,12 +99,17 @@ void main() {
         expect(find.byTooltip('Give Blink Points'), findsOneWidget);
         expect(find.byTooltip('Share'), findsOneWidget);
         expect(find.byTooltip('React to Moment'), findsOneWidget);
-        await tester.tap(find.byTooltip('React to Moment'));
-        await tester.pump(const Duration(milliseconds: 200));
+        final hold = await tester.startGesture(tester.getCenter(find.byTooltip('React to Moment')));
+        await tester.pump(const Duration(milliseconds: 240));
+        await tester.pump(const Duration(milliseconds: 240));
         for (final emoji in blinkSocialReactions) {
           expect(find.text(emoji), findsOneWidget);
         }
-        await tester.tapAt(const Offset(10, 10));
+        await hold.moveTo(tester.getCenter(find.text('❤️')));
+        await tester.pump(const Duration(milliseconds: 160));
+        expect(find.text('Love'), findsOneWidget);
+        await hold.moveTo(const Offset(5, 5));
+        await hold.up();
         await tester.pump(const Duration(milliseconds: 400));
         expect(find.byKey(const ValueKey('blink-reaction-dismiss')), findsNothing);
         expect(find.byTooltip('Close Moments'), findsOneWidget);
