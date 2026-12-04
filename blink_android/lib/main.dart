@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'core/theme.dart';
+import 'core/blink_firebase.dart';
 import 'core/nav.dart';
 import 'core/blink_auth_guard.dart';
 import 'core/blink_auth_api.dart';
@@ -12,6 +13,7 @@ import 'calls/blink_call_host.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await blinkAppearance.load();
+  await BlinkFirebase.initialize();
   runApp(const BlinkApp());
 }
 

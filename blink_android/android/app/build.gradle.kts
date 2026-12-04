@@ -2,6 +2,20 @@ plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+    id("com.google.gms.google-services") apply false
+}
+
+// Keep existing builds usable until Blink's own Firebase configuration arrives.
+// When present, Google Services validates the package and generates SDK resources.
+if (file("google-services.json").isFile) {
+    apply(plugin = "com.google.gms.google-services")
+} else {
+    logger.lifecycle("Blink Firebase: google-services.json not configured; Firebase is disabled at runtime.")
+}
+
+dependencies {
+    implementation(platform("com.google.firebase:firebase-bom:35.2.0"))
+    implementation("com.google.firebase:firebase-analytics")
 }
 
 android {
