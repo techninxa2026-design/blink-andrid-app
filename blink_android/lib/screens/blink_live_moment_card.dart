@@ -550,6 +550,14 @@ class _BlinkLiveMomentCardState extends State<BlinkLiveMomentCard>
 
   // The visible orb is compact; its 52x50 logical-pixel hit region remains
   // easy to target even on a narrow phone or while holding it one-handed.
+  Widget _momentAvatar(double radius) {
+    final key=widget.moment.avatarKey;
+    final url=key==null?'':BlinkHomeApi.mediaUrl(key);
+    return CircleAvatar(radius:radius,backgroundColor:blinkTint(context),child: url.isEmpty
+      ? Icon(Icons.person,color:Theme.of(context).colorScheme.primary)
+      : ClipOval(child:BlinkZoomImage.network(url,width:radius*2,height:radius*2,fit:BoxFit.cover)));
+  }
+
   Widget _actionTile({
     required Widget symbol,
     required String label,
@@ -727,16 +735,7 @@ class _BlinkLiveMomentCardState extends State<BlinkLiveMomentCard>
                               shape: BoxShape.circle,
                               gradient: LinearGradient(colors: [
                                 Color(0xFFFF5900), Color(0xFFFF9F5C)])),
-                            child: CircleAvatar(
-                              backgroundColor: BlinkColors.orangeDark,
-                              backgroundImage: widget.moment.avatarKey == null
-                                ? null : NetworkImage(
-                                  BlinkHomeApi.mediaUrl(widget.moment.avatarKey!)),
-                              child: widget.moment.avatarKey == null
-                                ? const Icon(Icons.person_rounded,
-                                    color: Colors.white, size: 20)
-                                : null,
-                            ),
+                            child: _momentAvatar(17.5),
                           ),
                           const SizedBox(width: 9),
                           Expanded(child: Column(
@@ -911,12 +910,7 @@ class _BlinkLiveMomentCardState extends State<BlinkLiveMomentCard>
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 9, 9, 7),
           child: Row(children: [
-            CircleAvatar(
-              backgroundColor: const Color(0xFFFFE9DC),
-              backgroundImage: widget.moment.avatarKey != null
-                ? NetworkImage(BlinkHomeApi.mediaUrl(widget.moment.avatarKey!)) : null,
-              child: widget.moment.avatarKey == null ? const Icon(Icons.person, color: BlinkColors.orange) : null,
-            ),
+            _momentAvatar(20),
             const SizedBox(width: 10),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(widget.moment.author, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),

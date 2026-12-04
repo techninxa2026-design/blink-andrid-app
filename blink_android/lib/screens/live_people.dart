@@ -811,6 +811,10 @@ class _ProfileMediaTile extends StatelessWidget {
         if (video)
           const Center(child: Icon(Icons.play_circle_fill_rounded,
             color: BlinkColors.orange, size: 40)),
+        if (!video && url!=null && url!.isNotEmpty)
+          Positioned(left:5,bottom:5,child:Material(color:const Color(0xC9000000),borderRadius:BorderRadius.circular(8),
+            child:IconButton(tooltip:'Open Moment',onPressed:onTap,icon:const Icon(Icons.open_in_full,color:Colors.white,size:17),
+              visualDensity:VisualDensity.compact,constraints:const BoxConstraints(minWidth:36,minHeight:36)))),
         if (onDelete != null)
           Positioned(
             right: 5, top: 5,
