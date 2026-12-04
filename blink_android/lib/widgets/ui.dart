@@ -583,9 +583,9 @@ class SectionHeading extends StatelessWidget {
           const SizedBox(height: 4),
           Text(title,
             maxLines: 2, overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 21,
+            style: TextStyle(fontSize: 21,
               fontWeight: FontWeight.w900,
-              letterSpacing: -.55, color: BlinkColors.ink)),
+              letterSpacing: -.55, color: Theme.of(context).colorScheme.onSurface)),
           if (subtitle != null) ...[
             const SizedBox(height: 3),
             Text(subtitle!, maxLines: 3,
@@ -626,7 +626,7 @@ class BlinkPanel extends StatelessWidget {
     final surface = Theme.of(context).colorScheme.surface;
     return Container(
       decoration: BoxDecoration(
-        color: standard && dark ? surface : standard ? null : color,
+        color: standard && dark ? surface : standard ? null : dark && (color == BlinkColors.orangeSoft || color == BlinkColors.pale) ? blinkTint(context) : color,
         gradient: standard && !dark ? const LinearGradient(
           begin: Alignment.topLeft, end: Alignment.bottomRight,
           colors: [Colors.white, Color(0xFFFFFAF7)]) : null,
@@ -1268,7 +1268,7 @@ class BlinkFormDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AlertDialog(
     scrollable: true,
-    backgroundColor: Colors.white,
+    backgroundColor: Theme.of(context).colorScheme.surface,
     insetPadding: const EdgeInsets.symmetric(horizontal: 13, vertical: 18),
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
     titlePadding: const EdgeInsets.fromLTRB(19, 18, 19, 0),
@@ -1470,7 +1470,7 @@ class _BlinkChipsState extends State<BlinkChips> {
                       gradient: selected ? const LinearGradient(
                         colors: [BlinkColors.orange, BlinkColors.orangeDark])
                         : null,
-                      color: selected ? null : const Color(0xFFFFF1E8),
+                      color: selected ? null : blinkTint(context),
                       border: Border.all(
                         color: selected
                           ? const Color(0xFFFF9B67)
@@ -1479,7 +1479,7 @@ class _BlinkChipsState extends State<BlinkChips> {
                     child: AnimatedDefaultTextStyle(
                       duration: BlinkMotion.duration(context, ms: 170),
                       style: TextStyle(
-                        color: selected ? Colors.white : BlinkColors.orangeDark,
+                        color: selected ? Colors.white : Theme.of(context).colorScheme.primary,
                         fontSize: 11.7,
                         fontWeight: selected
                           ? FontWeight.w900 : FontWeight.w700),

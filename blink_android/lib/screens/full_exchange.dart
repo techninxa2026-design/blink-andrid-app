@@ -449,7 +449,7 @@ class _FullExchangeDetailState extends State<FullExchangeDetail> with Foreground
                 color:BlinkColors.orangeDark)),
               const SizedBox(height:10),
               Text(field(post,'description'),
-                style:const TextStyle(color:BlinkColors.ink,height:1.55)),
+                style:TextStyle(color:Theme.of(context).colorScheme.onSurface,height:1.55)),
             ]),
           ),
           if (arr(post['media']).isNotEmpty) ...[

@@ -319,7 +319,7 @@ class _BusinessChatState extends State<LiveBusinessChat> with ForegroundSync<Liv
               margin: const EdgeInsets.only(bottom: 11),
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: const Color(0xFFEFF6F6),
+                color: blinkRaised(context),
                 borderRadius: const BorderRadius.only(
                   topLeft: Radius.circular(5),
                   topRight: Radius.circular(19),
@@ -330,8 +330,8 @@ class _BusinessChatState extends State<LiveBusinessChat> with ForegroundSync<Liv
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(field(m,'text',field(m,'body')),
-                    style: const TextStyle(fontSize: 13.5,
-                      color: BlinkColors.ink, height: 1.45)),
+                    style: TextStyle(fontSize: 13.5,
+                      color: Theme.of(context).colorScheme.onSurface, height: 1.45)),
                   const SizedBox(height: 6),
                   Text(field(m,'createdAt'),
                     style: const TextStyle(fontSize: 10,

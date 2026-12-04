@@ -304,7 +304,7 @@ class _LiveInboxState extends State<LiveInboxScreen>
               prefixIcon: const Icon(Icons.search_rounded),
               hintText: 'Search messages and people',
               filled: true,
-              fillColor: const Color(0xFFFFF2E9),
+              fillColor: blinkRaised(context),
               contentPadding: const EdgeInsets.symmetric(vertical: 11),
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(17),
                 borderSide: BorderSide.none)),
@@ -314,9 +314,9 @@ class _LiveInboxState extends State<LiveInboxScreen>
         Padding(
           padding: const EdgeInsets.fromLTRB(18, 5, 16, 10),
           child: Row(children: [
-            const Expanded(child: Text('Recent chats',
+            Expanded(child: Text('Recent chats',
               style: TextStyle(fontSize: 17,
-                fontWeight: FontWeight.w900, color: BlinkColors.ink))),
+                fontWeight: FontWeight.w900, color: Theme.of(context).colorScheme.onSurface))),
             if (unreadTotal > 0) Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               decoration: BoxDecoration(color: BlinkColors.orangeSoft,
@@ -370,7 +370,7 @@ class _LiveInboxState extends State<LiveInboxScreen>
                     online[field(other, 'id')] == true;
                   return Material(
                     color: unread > 0
-                      ? const Color(0xFFFFF5ED) : Colors.transparent,
+                      ? blinkTint(context) : Colors.transparent,
                     child: InkWell(
                       onTap: () => Navigator.push(context,
                         MaterialPageRoute<void>(
@@ -400,7 +400,7 @@ class _LiveInboxState extends State<LiveInboxScreen>
                               Text(name, maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(fontSize: 14.5,
-                                  color: BlinkColors.ink,
+                                  color: Theme.of(context).colorScheme.onSurface,
                                   fontWeight: unread > 0
                                     ? FontWeight.w900 : FontWeight.w800)),
                               const SizedBox(height: 5),
@@ -408,7 +408,7 @@ class _LiveInboxState extends State<LiveInboxScreen>
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(fontSize: 12,
                                   color: unread > 0
-                                    ? BlinkColors.ink : BlinkColors.muted,
+                                    ? Theme.of(context).colorScheme.onSurface : Theme.of(context).colorScheme.onSurfaceVariant,
                                   fontWeight: unread > 0
                                     ? FontWeight.w700 : FontWeight.w400)),
                             ],
@@ -918,8 +918,7 @@ class _LiveChatState extends State<LiveChatScreen>
         constraints: const BoxConstraints(maxWidth: 405),
         padding: const EdgeInsets.fromLTRB(13, 13, 10, 13),
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [Color(0xFFFFF0E5), Color(0xFFFFFAF6)]),
+          color: blinkRaised(context),
           borderRadius: BorderRadius.circular(21),
           border: Border.all(color: const Color(0xFFFFCEB1)),
           boxShadow: const [BoxShadow(color: Color(0x0A8E421B),
@@ -943,7 +942,7 @@ class _LiveChatState extends State<LiveChatScreen>
               Text(call.label(isCaller: isCaller),
                 maxLines: 2, overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  color: missed ? const Color(0xFFD75522) : BlinkColors.ink,
+                  color: missed ? Theme.of(context).colorScheme.error : Theme.of(context).colorScheme.onSurface,
                   fontWeight: FontWeight.w900, fontSize: 12.5)),
               if (timeLabel.isNotEmpty) ...[
                 const SizedBox(height: 4),
@@ -985,7 +984,7 @@ class _LiveChatState extends State<LiveChatScreen>
       child:Container(margin:const EdgeInsets.symmetric(vertical:5,horizontal:12),
         constraints:BoxConstraints(maxWidth:MediaQuery.sizeOf(context).width*.82),
         decoration:BoxDecoration(
-          color:own ? BlinkColors.orangeSoft : Theme.of(context).colorScheme.surfaceContainerHighest,
+          color:own ? blinkTint(context) : Theme.of(context).colorScheme.surfaceContainerHighest,
           borderRadius:BorderRadius.only(
             topLeft:const Radius.circular(21),
             topRight:const Radius.circular(21),
@@ -1045,8 +1044,8 @@ class _LiveChatState extends State<LiveChatScreen>
         children:[
           Text(widget.title, maxLines:1,
             overflow:TextOverflow.ellipsis,
-            style:const TextStyle(fontSize:16.5,
-              fontWeight:FontWeight.w900,color:BlinkColors.ink)),
+            style:TextStyle(fontSize:16.5,
+              fontWeight:FontWeight.w900,color:Theme.of(context).colorScheme.onSurface)),
           Text(conversation['isGroup']==true
             ? 'Group conversation'
             : 'Private Blink chat',
@@ -1123,9 +1122,9 @@ class _LiveChatState extends State<LiveChatScreen>
         margin:const EdgeInsets.fromLTRB(9,7,9,10),
         padding:const EdgeInsets.fromLTRB(4,5,5,5),
         decoration:BoxDecoration(
-          color:Colors.white,
+          color:Theme.of(context).colorScheme.surface,
           borderRadius:BorderRadius.circular(23),
-          border:Border.all(color:const Color(0xFFFFD0B6)),
+          border:Border.all(color:Theme.of(context).colorScheme.outlineVariant),
           boxShadow:const [BoxShadow(
             color:Color(0x1ADD6A30),blurRadius:17,offset:Offset(0,-4))]),
         child:Row(children:[

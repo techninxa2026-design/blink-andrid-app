@@ -1057,8 +1057,8 @@ class _PublicState extends State<LivePublicProfileScreen> with ForegroundSync<Li
                         color:BlinkColors.orange,size:17),
                       const SizedBox(width:7),
                       Text('${field(p,'connectionsCount','0')} connections',
-                        style:const TextStyle(
-                          color:BlinkColors.ink,fontWeight:FontWeight.w800)),
+                        style:TextStyle(
+                          color:Theme.of(context).colorScheme.onSurface,fontWeight:FontWeight.w800)),
                     ]),
                   ),
                   if (relationship == 'SELF')

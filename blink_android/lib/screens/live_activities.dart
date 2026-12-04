@@ -739,7 +739,7 @@ class _HeartsState extends State<LiveHeartsScreen> with ForegroundSync<LiveHeart
       physics:const AlwaysScrollableScrollPhysics(),
       padding:const EdgeInsets.fromLTRB(16,12,16,90), children:[
         Container(padding:const EdgeInsets.all(12),
-          decoration:BoxDecoration(color:BlinkColors.orangeSoft,borderRadius:BorderRadius.circular(16)),
+          decoration:BoxDecoration(color:blinkTint(context),borderRadius:BorderRadius.circular(16)),
           child:Row(children:[
             const Icon(Icons.favorite_rounded,color:BlinkColors.orange,size:26),
             const SizedBox(width:12),
@@ -935,7 +935,7 @@ class _HeartThreadState extends State<LiveHeartThreadScreen> with ForegroundSync
             onLongPress:mine?()=>_editMessage(item):null,
             child:Container(margin:const EdgeInsets.symmetric(vertical:4),padding:const EdgeInsets.all(12),
               constraints:BoxConstraints(maxWidth:MediaQuery.sizeOf(context).width*.79),
-              decoration:BoxDecoration(color:mine?BlinkColors.orangeSoft:Theme.of(context).colorScheme.surfaceContainerHighest,borderRadius:BorderRadius.circular(17)),
+              decoration:BoxDecoration(color:mine?blinkTint(context):Theme.of(context).colorScheme.surfaceContainerHighest,borderRadius:BorderRadius.circular(17)),
               child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
                 Text(field(item,'text'),style:const TextStyle(fontSize:14,height:1.4)),
                 if(item['editedAt']!=null)const Text('Edited',style:TextStyle(fontSize:10,color:BlinkColors.muted)),

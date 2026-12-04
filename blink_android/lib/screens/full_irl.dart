@@ -315,7 +315,7 @@ const BlinkFeatureHero(eyebrow:'GO OFFLINE · STAY CLOSE',title:'Plans worth sho
                   const SizedBox(height:12),
                   Text(field(plan,'description'),maxLines:4,
                     overflow:TextOverflow.ellipsis,
-                    style:const TextStyle(height:1.5,color:BlinkColors.ink)),
+                    style:TextStyle(height:1.5,color:Theme.of(context).colorScheme.onSurface)),
                 ],
                 const SizedBox(height:10),
                 if(field(plan,'meetupUrl').isNotEmpty)
