@@ -70,7 +70,7 @@ class BlinkExploreDrawer extends StatelessWidget {
   Widget build(BuildContext context) {
     return Drawer(
       width: MediaQuery.sizeOf(context).width * 0.82,
-      backgroundColor: Colors.white,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       child: SafeArea(
         child: Column(
           children: [
@@ -283,7 +283,7 @@ class BlinkMessageButton extends StatelessWidget {
         height: 38,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: const Color(0xFFFFF0E8),
+          color: blinkTint(context),
           borderRadius: BorderRadius.circular(13),
         ),
         child: CustomPaint(
@@ -421,13 +421,9 @@ class BlinkHomeCheckins extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(13, 12, 12, 10),
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Colors.white, Color(0xFFFFF5EC)],
-          ),
+          color: Theme.of(context).colorScheme.surface,
           borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: const Color(0xFFFFD7BE)),
+          border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
           boxShadow: const [
             BoxShadow(
               color: Color(0x0CC96B36),
@@ -451,7 +447,7 @@ class BlinkHomeCheckins extends StatelessWidget {
                   color: Colors.white, size: 22),
               ),
               const SizedBox(width: 11),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -459,16 +455,16 @@ class BlinkHomeCheckins extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: BlinkColors.ink,
+                        color: Theme.of(context).colorScheme.onSurface,
                         fontSize: 16,
                         letterSpacing: -.2,
                         fontWeight: FontWeight.w900)),
-                    SizedBox(height: 2),
+                    const SizedBox(height: 2),
                     Text('Share what is happening.',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: BlinkColors.muted, fontSize: 11)),
+                        color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 11)),
                   ],
                 ),
               ),
@@ -477,11 +473,11 @@ class BlinkHomeCheckins extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(
                   horizontal: 9, vertical: 7),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFFE8D9),
+                  color: blinkTint(context),
                   borderRadius: BorderRadius.circular(15)),
                 child: Text('$activeCount ACTIVE',
-                  style: const TextStyle(
-                    color: BlinkColors.orangeDark,
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.primary,
                     fontSize: 9.2,
                     letterSpacing: .5,
                     fontWeight: FontWeight.w900)),
@@ -493,8 +489,8 @@ class BlinkHomeCheckins extends StatelessWidget {
                 child: FilledButton.icon(
                   onPressed: () => go(context, '/checkin/create'),
                   style: FilledButton.styleFrom(
-                    backgroundColor: BlinkColors.orangeSoft,
-                    foregroundColor: BlinkColors.orangeDark,
+                    backgroundColor: blinkTint(context),
+                    foregroundColor: Theme.of(context).colorScheme.primary,
                     elevation: 0,
                     minimumSize: const Size(0, 41),
                     padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -513,7 +509,7 @@ class BlinkHomeCheckins extends StatelessWidget {
               TextButton.icon(
                 onPressed: () => go(context, '/checkins'),
                 style: TextButton.styleFrom(
-                  foregroundColor: BlinkColors.orangeDark,
+                  foregroundColor: Theme.of(context).colorScheme.primary,
                   minimumSize: const Size(0, 41),
                   padding: const EdgeInsets.symmetric(horizontal: 9)),
                 icon: const Icon(Icons.arrow_outward_rounded, size: 15),

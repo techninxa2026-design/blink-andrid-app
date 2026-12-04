@@ -406,10 +406,10 @@ class _CheckinEditorState extends State<_CheckinEditor> {
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: emoji == choice
-                        ? BlinkColors.orangeSoft : Colors.white,
+                        ? blinkTint(context) : Theme.of(context).colorScheme.surface,
                     border: Border.all(
                       color: emoji == choice
-                          ? BlinkColors.orange : BlinkColors.line,
+                          ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.outlineVariant,
                       width: emoji == choice ? 2 : 1),
                     borderRadius: BorderRadius.circular(14)),
                   child: Text(choice, style: const TextStyle(fontSize: 25)),

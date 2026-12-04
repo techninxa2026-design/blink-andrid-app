@@ -266,7 +266,10 @@ ThemeData blinkDarkTheme() {
     primary: const Color(0xFFFF873E),
     onPrimary: const Color(0xFF201009),
     onSurface: text,
+    onSurfaceVariant: muted,
+    surfaceContainerHighest: raised,
     outline: outline,
+    outlineVariant: outline,
   );
   final base = ThemeData.dark(useMaterial3: true);
   return base.copyWith(
@@ -345,6 +348,8 @@ ThemeData blinkDarkTheme() {
     outlinedButtonTheme: OutlinedButtonThemeData(style: OutlinedButton.styleFrom(foregroundColor: palette.primary, side: const BorderSide(color: outline))),
     snackBarTheme: SnackBarThemeData(
       backgroundColor: raised,
+      contentTextStyle: const TextStyle(color: text),
+      actionTextColor: const Color(0xFFFFA16B),
       behavior: SnackBarBehavior.floating,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
   );
