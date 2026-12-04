@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../widgets/inbox_people_tile.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:http/http.dart' as http;
 import 'package:video_player/video_player.dart';
@@ -183,7 +184,7 @@ class _LiveInboxState extends State<LiveInboxScreen>
               color: BlinkColors.muted, fontSize: 11)),
         ]),
       ),
-      SizedBox(height: 93,
+      SizedBox(height: BlinkInboxPeopleTile.heightFor(context),
         child: friendsLoading
           ? const Center(child: CircularProgressIndicator(
               strokeWidth: 2, color: BlinkColors.orange))
@@ -197,26 +198,26 @@ class _LiveInboxState extends State<LiveInboxScreen>
                     MaterialPageRoute<void>(
                       builder: (_) => const LiveNewChatScreen()))
                     .then((_) => _refreshAll()),
-                  child: Column(children: [
-                    Container(
+                  child: BlinkInboxPeopleTile(
+                    label: 'New chat',
+                    avatar: Container(
                       width: 60, height: 60,
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(22),
-                        color: BlinkColors.orangeSoft,
-                        border: Border.all(color: const Color(0xFFFFCFB4))),
-                      child: const Icon(Icons.add_comment_rounded,
-                        color: BlinkColors.orangeDark, size: 27)),
-                    const SizedBox(height: 7),
-                    const Text('New chat', style: TextStyle(
-                      fontSize: 11, fontWeight: FontWeight.w800)),
-                  ]),
+                        color: blinkTint(context),
+                        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant)),
+                      child: Icon(Icons.add_comment_rounded,
+                        color: Theme.of(context).colorScheme.primary, size: 27)),
+                  ),
                 )),
                 for (final friend in visible)
                   SizedBox(width: 80, child: InkWell(
                     onTap: openingFriend ? null : () => _openFriend(friend),
                     borderRadius: BorderRadius.circular(19),
-                    child: Column(children: [
-                      SizedBox(width: 62, height: 65, child: Stack(children: [
+                    child: BlinkInboxPeopleTile(
+                      label: field(friend, 'name', 'Friend').split(' ').first,
+                      status: !presenceAvailable ? 'Status —' : online[field(friend, 'id')] == true ? 'Active' : 'Offline',
+                      avatar: SizedBox(width: 62, height: 65, child: Stack(children: [
                         Container(
                           width: 60, height: 60,
                           padding: const EdgeInsets.all(3),
@@ -239,16 +240,7 @@ class _LiveInboxState extends State<LiveInboxScreen>
                               border: Border.all(color: Colors.white, width: 2)),
                           )),
                       ])),
-                      const SizedBox(height: 3),
-                      Text(field(friend, 'name', 'Friend').split(' ').first,
-                        maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 11.5,
-                          color: BlinkColors.ink, fontWeight: FontWeight.w800)),
-                      Text(!presenceAvailable ? 'Status —'
-                        : online[field(friend, 'id')] == true ? 'Active' : 'Offline',
-                        maxLines: 1, style: const TextStyle(
-                          color: BlinkColors.muted, fontSize: 9.5)),
-                    ]),
+                    ),
                   )),
               ],
             ),

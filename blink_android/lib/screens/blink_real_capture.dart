@@ -616,7 +616,8 @@ class _BlinkRealCaptureScreenState extends State<BlinkRealCaptureScreen> with Wi
         await camera.lockCaptureOrientation(camera.value.deviceOrientation);
         try {
           final photo = await camera.takePicture();
-          final normalized = await compute(normalizeCapturedJpeg, await photo.readAsBytes());
+          final frontFacing = camera.description.lensDirection == CameraLensDirection.front;
+          final normalized = await compute(prepareCameraJpeg, (await photo.readAsBytes(), frontFacing));
           if (!mounted || _closed) return;
           if (normalized == null) {
             await _selectFile(photo, video: false);

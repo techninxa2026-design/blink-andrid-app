@@ -347,3 +347,9 @@ ThemeData blinkDarkTheme() {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
   );
 }
+
+/// A subtle brand surface with enough contrast for inherited text in either mode.
+Color blinkTint(BuildContext context) => Theme.of(context).brightness == Brightness.dark
+    ? const Color(0xFF432A22) : BlinkColors.orangeSoft;
+Color blinkRaised(BuildContext context) => Theme.of(context).brightness == Brightness.dark
+    ? const Color(0xFF242B36) : const Color(0xFFFFF8F4);
