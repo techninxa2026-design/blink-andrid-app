@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import '../widgets/blink_chat_ui.dart';
 import '../widgets/blink_image_preview.dart';
 import 'dart:io';
@@ -520,6 +521,8 @@ class _LiveChatState extends State<LiveChatScreen>
   Map<String,dynamic> conversation = {};
   Map<String,dynamic>? replyTo;
   final Map<String, Map<String,dynamic>> _confirmed = {};
+  final Set<String> _openedPrivate = {};
+  bool _openingPrivate = false;
   String? _lastReadMarker;
   Timer? timer;
 
@@ -842,7 +845,8 @@ class _LiveChatState extends State<LiveChatScreen>
 
   Future<void> _openPrivate(Map<String,dynamic> m) async {
     final id = field(m,'id');
-    if(id.isEmpty) return;
+    if(id.isEmpty || _openingPrivate || _openedPrivate.contains(id) || m['privateOpenedAt']!=null) return;
+    setState(()=>_openingPrivate=true);
     try {
       final token = await BlinkAuthApi.getToken();
       if(token==null || token.isEmpty) throw const LiveApiError('Please sign in again.');
@@ -851,24 +855,29 @@ class _LiveChatState extends State<LiveChatScreen>
         Uri.parse('${LiveApi.root}/inbox/media/${Uri.encodeComponent(id)}/open'),
         headers: {'Authorization':'Bearer $token'},
       ).timeout(const Duration(seconds:45));
-      if(response.statusCode!=200) {
+      if(response.statusCode<200 || response.statusCode>=300) {
         throw LiveApiError('Private media unavailable (HTTP ${response.statusCode}).');
       }
+      final mime=response.headers['content-type']??'';
+      if(response.bodyBytes.isEmpty || !(mime.startsWith('image/')||mime.startsWith('video/'))) {
+        throw const LiveApiError('Private media download failed.');
+      }
       if(!mounted) return;
+      setState(()=>_openedPrivate.add(id));
       if(field(m,'mediaType')=='image'){
-        await showDialog<void>(context:context,builder:(_)=>Dialog(
-          child:InteractiveViewer(child:Image.memory(response.bodyBytes,fit:BoxFit.contain))));
+        await showDialog<void>(context:context,builder:(_)=>_PrivatePhotoDialog(bytes:response.bodyBytes));
       } else if(field(m,'mediaType')=='video'){
         final temporary=File('${Directory.systemTemp.path}/blink_private_${DateTime.now().microsecondsSinceEpoch}.mp4');
         await temporary.writeAsBytes(response.bodyBytes,flush:true);
         if(!mounted){await temporary.delete();return;}
         await Navigator.push<void>(context,MaterialPageRoute(
-          builder:(_)=>_InboxVideoPage(file:temporary)));
+          builder:(_)=>_InboxVideoPage(file:temporary,privateOnce:true)));
       } else {
         liveNotice(context,'This private media format cannot be previewed.');
       }
       await _load();
     } catch(e){if(mounted)liveNotice(context,'$e');}
+    finally{if(mounted)setState(()=>_openingPrivate=false);}
   }
 
   Widget _attachment(Map<String,dynamic> m) {
@@ -876,11 +885,11 @@ class _LiveChatState extends State<LiveChatScreen>
     final own=field(m,'senderId')==myId;
     if(m['isPrivate']==true){
       if(own)return const Text('🔒 Private Moment sent');
-      if(m['privateOpenedAt']!=null)return const Text('🔒 Private Moment already opened');
+      if(m['privateOpenedAt']!=null||_openedPrivate.contains(id))return const Text('🔒 Private Moment already opened');
       return OutlinedButton.icon(
         icon:const Icon(Icons.lock_open,color:BlinkColors.orange),
         label:const Text('View Private Moment once'),
-        onPressed:()=>_openPrivate(m));
+        onPressed:_openingPrivate?null:()=>_openPrivate(m));
     }
     final url='${LiveApi.root}/inbox/media/${Uri.encodeComponent(id)}';
     if(type=='image'){
@@ -1159,10 +1168,29 @@ Future<void> shareReelToBlinkFriends(BuildContext context,String reelId)async{
     )));
 }
 
+class _PrivatePhotoDialog extends StatefulWidget {
+  const _PrivatePhotoDialog({required this.bytes});
+  final Uint8List bytes;
+  @override State<_PrivatePhotoDialog> createState()=>_PrivatePhotoDialogState();
+}
+class _PrivatePhotoDialogState extends State<_PrivatePhotoDialog>{
+  Timer? timer;
+  @override void initState(){super.initState();timer=Timer(const Duration(seconds:5),(){
+    if(mounted&&ModalRoute.of(context)?.isCurrent==true)Navigator.pop(context);
+  });}
+  @override void dispose(){timer?.cancel();super.dispose();}
+  @override Widget build(BuildContext context)=>Dialog.fullscreen(backgroundColor:Colors.black,
+    child:SafeArea(child:Stack(children:[
+      Positioned.fill(child:Center(child:Image.memory(widget.bytes,fit:BoxFit.contain))),
+      Positioned(top:8,right:8,child:IconButton(tooltip:'Close Private Moment',onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.close,color:Colors.white))),
+    ])));
+}
+
 class _InboxVideoPage extends StatefulWidget {
   final String? url,token;
   final File? file;
-  const _InboxVideoPage({this.url,this.token,this.file});
+  final bool privateOnce;
+  const _InboxVideoPage({this.url,this.token,this.file,this.privateOnce=false});
   @override State<_InboxVideoPage> createState()=>_InboxVideoState();
 }
 class _InboxVideoState extends State<_InboxVideoPage>{
@@ -1174,9 +1202,19 @@ class _InboxVideoState extends State<_InboxVideoPage>{
       ?VideoPlayerController.file(widget.file!)
       :VideoPlayerController.networkUrl(Uri.parse(widget.url!),
           httpHeaders:{'Authorization':'Bearer ${widget.token??''}'});
+    if(widget.privateOnce)player.addListener(_privateEnded);
     ready=player.initialize().then((_)=>player.play());
   }
+  bool _closed=false;
+  void _privateEnded(){
+    final value=player.value;
+    if(mounted&&!_closed&&value.isInitialized&&value.duration>Duration.zero&&value.position>=value.duration){
+      _closed=true;
+      if(ModalRoute.of(context)?.isCurrent==true)Navigator.pop(context);
+    }
+  }
   @override void dispose(){
+    if(widget.privateOnce)player.removeListener(_privateEnded);
     player.dispose();
     final temporary=widget.file;
     if(temporary!=null){
@@ -1192,7 +1230,7 @@ class _InboxVideoState extends State<_InboxVideoPage>{
       if(snapshot.hasError)return Text('${snapshot.error}');
       if(snapshot.connectionState!=ConnectionState.done)return const CircularProgressIndicator(color:BlinkColors.orange);
       return AspectRatio(aspectRatio:player.value.aspectRatio,child:GestureDetector(
-        onTap:(){if(player.value.isPlaying){player.pause();}else{player.play();}setState((){});},
+        onTap:widget.privateOnce?null:(){if(player.value.isPlaying){player.pause();}else{player.play();}setState((){});},
         child:VideoPlayer(player)));
     })),
   );

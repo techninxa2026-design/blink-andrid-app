@@ -824,6 +824,40 @@ class _HeartThreadState extends State<LiveHeartThreadScreen> with ForegroundSync
         FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(reveal?'Reveal me':'Block'))]));
     if(yes==true&&mounted)await _action(action);
   }
+  Future<void> _deleteHeart(Map<String,dynamic> item) async {
+    if (busy || item['fromMe'] != true) return;
+    final yes=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:const Text('Delete this Heart?'),
+      content:const Text('This message will be removed for both people. The remaining conversation stays.'),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),
+        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Delete'))]));
+    if(yes!=true||!mounted)return;
+    setState(()=>busy=true);++_generation;
+    try{await LiveApi.call('DELETE','$_path/messages/'+Uri.encodeComponent(field(item,'id')));await _load();}
+    catch(e){if(mounted)liveNotice(context,e.toString());}
+    finally{if(mounted)setState(()=>busy=false);}
+  }
+  Future<void> _messageOptions(Map<String,dynamic> item)async{
+    final choice=await showModalBottomSheet<String>(context:context,builder:(ctx)=>SafeArea(child:Column(mainAxisSize:MainAxisSize.min,children:[
+      ListTile(leading:const Icon(Icons.edit_outlined),title:const Text('Edit Heart'),onTap:()=>Navigator.pop(ctx,'edit')),
+      ListTile(leading:const Icon(Icons.delete_outline),title:const Text('Delete Heart'),onTap:()=>Navigator.pop(ctx,'delete')),
+    ])));
+    if(!mounted)return;
+    if(choice=='edit')await _editMessage(item);
+    if(choice=='delete')await _deleteHeart(item);
+  }
+  Future<void> _clearChat()async{
+    if(busy||data.isEmpty)return;
+    final yes=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:const Text('Clear conversation?'),content:const Text('Your history will be hidden for you only. The other participant keeps their messages.'),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),
+        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Clear chat'))]));
+    if(yes!=true||!mounted)return;
+    setState(()=>busy=true);++_generation;
+    try{await LiveApi.call('DELETE',_path);if(mounted)Navigator.pop(context);}
+    catch(e){if(mounted)liveNotice(context,e.toString());}
+    finally{if(mounted)setState(()=>busy=false);}
+  }
   Future<void> _editMessage(dynamic raw)async{
     final item=obj(raw),id=field(raw,'id');
     if(id.isEmpty||item['fromMe']!=true||busy)return;
@@ -855,6 +889,7 @@ class _HeartThreadState extends State<LiveHeartThreadScreen> with ForegroundSync
           Text(revealed?'Identity revealed':incoming?'Anonymous sender':'Your identity is private',style:const TextStyle(fontSize:11,color:BlinkColors.muted)),
         ])),
       ])),actions:[
+        if(data.isNotEmpty)IconButton(tooltip:'Clear conversation for me',onPressed:busy?null:_clearChat,icon:const Icon(Icons.delete_sweep_outlined)),
         if(incoming&&!blocked)IconButton(tooltip:'Block sender',onPressed:busy?null:()=>_confirm('block'),icon:const Icon(Icons.block_outlined)),
       ]),
       body:Column(children:[
@@ -873,7 +908,7 @@ class _HeartThreadState extends State<LiveHeartThreadScreen> with ForegroundSync
         if(blocked)const Padding(padding:EdgeInsets.all(12),child:Text('Sender blocked.')),
         Expanded(child:ListView.builder(reverse:true,padding:const EdgeInsets.all(12),itemCount:messages.length,itemBuilder:(_,i){
           final item=obj(messages[messages.length-1-i]),mine=item['fromMe']==true;
-          return BlinkChatBubble(mine:mine,onLongPress:mine?()=>_editMessage(item):null,
+          return BlinkChatBubble(mine:mine,onLongPress:mine?()=>_messageOptions(item):null,
             time:blinkChatTime(context,field(item,'createdAt')),child:Column(mainAxisSize:MainAxisSize.min,
               crossAxisAlignment:CrossAxisAlignment.start,children:[
                 Text(field(item,'text')),

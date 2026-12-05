@@ -30,12 +30,12 @@ class BlinkApp extends StatefulWidget {
   };
 
   // Main swipe navigation follows the current
-  // Home / Connections / Reels / Explore arrangement.
-  // Capture opens as a separate page.
+  // Home / Reels / Inbox / Explore arrangement.
+  // Capture is an explicit action, not a swipe destination.
   static const List<String> mainTabs = [
     '/home',
-    '/people',
     '/reels',
+    '/inbox',
     '/explore',
   ];
 
@@ -242,7 +242,7 @@ class _SwipeNavigationState
   bool _navigating = false;
 
   void _finishSwipe(double velocity) {
-    if (_navigating) return;
+    if (_navigating || ModalRoute.of(context)?.isCurrent != true) return;
 
     if (_distance.abs() < 75 &&
         velocity.abs() < 650) {
@@ -271,8 +271,8 @@ class _SwipeNavigationState
       _NavigationMotion.enterFromLeft();
     }
 
-    // Preserve back navigation to the previous page.
-    go(context, BlinkApp.mainTabs[next]);
+    // Match the bottom navigation and avoid accumulating duplicate tabs.
+    go(context, BlinkApp.mainTabs[next], replace: true);
   }
 
   @override
@@ -285,6 +285,7 @@ class _SwipeNavigationState
       onHorizontalDragUpdate: (details) {
         _distance += details.delta.dx;
       },
+      onHorizontalDragCancel: () => _distance = 0,
       onHorizontalDragEnd: (details) {
         _finishSwipe(details.primaryVelocity ?? 0);
       },

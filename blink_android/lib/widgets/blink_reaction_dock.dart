@@ -202,6 +202,12 @@ class _BlinkReactionDockState extends State<BlinkReactionDock> {
             )),
           ),
         ),
+        Positioned(left:(_targetCenter!.dx-8).clamp(rect.left+14,rect.right-30).toDouble(),
+          top:rect.top < _targetCenter!.dy ? rect.bottom-6 : rect.top-10,
+          child:IgnorePointer(child:Transform.rotate(angle:math.pi/4,
+            child:Container(width:13,height:13,decoration:BoxDecoration(color:scheme.surface,
+              border:Border.all(color:scheme.outlineVariant))))),
+        ),
         if (_highlighted >= 0) Positioned(
           left: (_cellCenter(rect,_highlighted,choices.length).dx-44)
               .clamp(safe.left+4,math.max(safe.left+4,size.width-safe.right-92)).toDouble(),
@@ -228,7 +234,7 @@ class _BlinkReactionDockState extends State<BlinkReactionDock> {
     if (rect == null || box == null || _choices.isEmpty) return -1;
     final p = box.globalToLocal(global);
     // Small vertical tolerance makes the raised, enlarged emoji easy to hit.
-    if (!rect.inflate(8).contains(p)) return -1;
+    if (!Rect.fromLTRB(rect.left-8,rect.top-22,rect.right+8,rect.bottom+8).contains(p)) return -1;
     return ((p.dx-rect.left-8)/((rect.width-16)/_choices.length))
       .floor().clamp(0,_choices.length-1);
   }
