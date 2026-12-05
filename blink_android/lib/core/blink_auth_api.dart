@@ -230,6 +230,29 @@ class BlinkAuthApi {
       },
     );
 
+    return _saveSession(result);
+  }
+
+  static Future<Map<String, dynamic>> googleLogin({
+    required String credential,
+    String? phoneNumber,
+    String? password,
+    bool acceptTerms = false,
+  }) async {
+    final result = await _request('POST', '/auth/google', data: {
+      'credential': credential,
+      if (phoneNumber != null) 'phoneNumber': phoneNumber,
+      if (password != null) 'password': password,
+      if (acceptTerms) 'acceptTerms': true,
+    });
+    if (result.body['requiresPhone'] == true ||
+        result.body['requiresPassword'] == true) {
+      return result.body;
+    }
+    return _saveSession(result);
+  }
+
+  static Future<Map<String, dynamic>> _saveSession(_ApiResult result) async {
     final token = result.body['accessToken'];
     final user = result.body['user'];
 
