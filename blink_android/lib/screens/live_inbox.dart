@@ -845,12 +845,13 @@ class _LiveChatState extends State<LiveChatScreen>
 
   Future<void> _openPrivate(Map<String,dynamic> m) async {
     final id = field(m,'id');
-    if(id.isEmpty || _openingPrivate || _openedPrivate.contains(id) || m['privateOpenedAt']!=null) return;
+    final own = myId.isNotEmpty && field(m,'senderId')==myId;
+    if(id.isEmpty || _openingPrivate || (!own && (_openedPrivate.contains(id) || m['privateOpenedAt']!=null))) return;
     setState(()=>_openingPrivate=true);
     try {
       final token = await BlinkAuthApi.getToken();
       if(token==null || token.isEmpty) throw const LiveApiError('Please sign in again.');
-      // A private attachment can be opened only once. Never issue a GET first.
+      // Only recipients consume the view-once claim. Sender previews use the same protected endpoint.
       final response=await http.post(
         Uri.parse('${LiveApi.root}/inbox/media/${Uri.encodeComponent(id)}/open'),
         headers: {'Authorization':'Bearer $token'},
@@ -863,15 +864,21 @@ class _LiveChatState extends State<LiveChatScreen>
         throw const LiveApiError('Private media download failed.');
       }
       if(!mounted) return;
-      setState(()=>_openedPrivate.add(id));
+      if(!own)setState(()=>_openedPrivate.add(id));
       if(field(m,'mediaType')=='image'){
-        await showDialog<void>(context:context,builder:(_)=>_PrivatePhotoDialog(bytes:response.bodyBytes));
+        if(own){
+          final image=MemoryImage(response.bodyBytes);
+          try { await showBlinkImage(context,image); }
+          finally { await image.evict(); }
+        }else{
+          await showDialog<void>(context:context,builder:(_)=>_PrivatePhotoDialog(bytes:response.bodyBytes));
+        }
       } else if(field(m,'mediaType')=='video'){
         final temporary=File('${Directory.systemTemp.path}/blink_private_${DateTime.now().microsecondsSinceEpoch}.mp4');
         await temporary.writeAsBytes(response.bodyBytes,flush:true);
         if(!mounted){await temporary.delete();return;}
         await Navigator.push<void>(context,MaterialPageRoute(
-          builder:(_)=>_InboxVideoPage(file:temporary,privateOnce:true)));
+          builder:(_)=>_InboxVideoPage(file:temporary,privateOnce:!own)));
       } else {
         liveNotice(context,'This private media format cannot be previewed.');
       }
@@ -884,11 +891,10 @@ class _LiveChatState extends State<LiveChatScreen>
     final id=field(m,'id'),type=field(m,'mediaType');
     final own=field(m,'senderId')==myId;
     if(m['isPrivate']==true){
-      if(own)return const Text('🔒 Private Moment sent');
-      if(m['privateOpenedAt']!=null||_openedPrivate.contains(id))return const Text('🔒 Private Moment already opened');
+      if(!own&&(m['privateOpenedAt']!=null||_openedPrivate.contains(id)))return const Text('🔒 Private Moment already opened');
       return OutlinedButton.icon(
         icon:const Icon(Icons.lock_open,color:BlinkColors.orange),
-        label:const Text('View Private Moment once'),
+        label:Text(own?'View sent Private Moment':'View Private Moment once'),
         onPressed:_openingPrivate?null:()=>_openPrivate(m));
     }
     final url='${LiveApi.root}/inbox/media/${Uri.encodeComponent(id)}';
