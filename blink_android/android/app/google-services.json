@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "552668166392",
+    "project_id": "blink-e9fe0",
+    "storage_bucket": "blink-e9fe0.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:552668166392:android:b81da2556a68f28399630d",
+        "android_client_info": {
+          "package_name": "com.techinxa.blink_android"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "552668166392-kkf10rou40soqvtd5jjn20ps63e13j4o.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.techinxa.blink_android",
+            "certificate_hash": "5c9faa4a357ccd513ed36fa4cc52175d5ef7aecf"
+          }
+        },
+        {
+          "client_id": "552668166392-rb8ri7neueob8vgcq1q9maldbbmn32a2.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDOyRoeiboLIDsClhNngFEViLRwFbodFAQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "552668166392-rb8ri7neueob8vgcq1q9maldbbmn32a2.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
