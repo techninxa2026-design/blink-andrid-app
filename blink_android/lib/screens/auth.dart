@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/blink_auth_api.dart';
+import '../core/blink_google_auth.dart';
 import '../core/theme.dart';
 import '../core/nav.dart';
 import '../widgets/ui.dart';
@@ -1421,6 +1422,22 @@ class _LoginScreenState extends State<LoginScreen> {
   // REAL SIGN IN
   // ================================================
 
+  Future<void> _signInWithGoogle() async {
+    if (_busy) return;
+    FocusScope.of(context).unfocus();
+    setState(() => _busy = true);
+    try {
+      final signedIn = await BlinkGoogleAuth.signIn(context);
+      if (mounted && signedIn) go(context, '/home', replace: true);
+    } on BlinkAuthException catch (error) {
+      _showError(error.message);
+    } catch (_) {
+      _showError('Unable to sign in with Google. Please try again.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _signIn() async {
     if (_busy) return;
 
@@ -1584,17 +1601,7 @@ class _LoginScreenState extends State<LoginScreen> {
               width: double.infinity,
               height: 48,
               child: OutlinedButton.icon(
-                onPressed: () {
-                  ScaffoldMessenger.of(context)
-                      .showSnackBar(
-                    const SnackBar(
-                      content: Text(
-                        'Google authentication is not enabled '
-                            'on the Blink server.',
-                      ),
-                    ),
-                  );
-                },
+                onPressed: _busy ? null : _signInWithGoogle,
                 style: OutlinedButton.styleFrom(
                   side: const BorderSide(
                     color: Color(0xFFFFE2CF),
@@ -1702,6 +1709,22 @@ class _RegisterScreenState extends State<RegisterScreen> {
   // ================================================
   // REAL REGISTRATION
   // ================================================
+
+  Future<void> _signInWithGoogle() async {
+    if (_busy) return;
+    FocusScope.of(context).unfocus();
+    setState(() => _busy = true);
+    try {
+      final signedIn = await BlinkGoogleAuth.signIn(context);
+      if (mounted && signedIn) go(context, '/home', replace: true);
+    } on BlinkAuthException catch (error) {
+      _showMessage(error.message);
+    } catch (_) {
+      _showMessage('Unable to sign in with Google. Please try again.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   Future<void> _createAccount() async {
     if (_busy) return;
@@ -1975,6 +1998,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
               onPressed: _createAccount,
             ),
 
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: OutlinedButton.icon(
+                onPressed: _busy ? null : _signInWithGoogle,
+                icon: const Text('G', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                label: const Text('Continue with Google'),
+              ),
+            ),
             const SizedBox(height: 17),
 
             _AuthFooter(

@@ -25,3 +25,6 @@ For a configured build, verify the Google Services task in android:
 ```
 
 Never commit a Firebase Admin service account private key. A matching client configuration can be committed to the app repository if intended by the project owner. Firebase does not replace the current NestJS API, MariaDB, or in-app notifications.
+
+## Google login
+Google Sign-In uses the existing Web OAuth client as the server client ID. The Blink API exchanges the Google ID token through Firebase Authentication and returns Blink's JWT session. New accounts complete phone and terms; existing accounts confirm their password before linking. Run flutter pub get to refresh the lockfile before release. Use the exact Blink google-services.json for the registered Android package, and build using a registered signing certificate.
