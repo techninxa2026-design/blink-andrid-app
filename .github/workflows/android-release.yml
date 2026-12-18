@@ -1,0 +1,106 @@
+name: Blink signed Android release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: blink-signed-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: blink_android
+    outputs:
+      tag: ${{ steps.package.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.50.1'
+          cache: true
+      - name: Dependencies
+        run: flutter pub get --enforce-lockfile
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos
+      - name: Test
+        run: flutter test
+      - name: Build and verify production APK
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.BLINK_ANDROID_KEYSTORE_BASE64 }}
+          BLINK_ANDROID_STORE_PASSWORD: ${{ secrets.BLINK_ANDROID_STORE_PASSWORD }}
+          BLINK_ANDROID_KEY_PASSWORD: ${{ secrets.BLINK_ANDROID_KEY_PASSWORD }}
+          BLINK_ANDROID_KEY_ALIAS: ${{ secrets.BLINK_ANDROID_KEY_ALIAS }}
+          EXPECTED_CERT: ${{ secrets.BLINK_ANDROID_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          for variable in KEYSTORE_BASE64 BLINK_ANDROID_STORE_PASSWORD BLINK_ANDROID_KEY_PASSWORD BLINK_ANDROID_KEY_ALIAS EXPECTED_CERT; do
+            [[ -n "${!variable}" ]] || { echo "Missing release secret: $variable" >&2; exit 1; }
+          done
+          export BLINK_ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/blink-release.p12"
+          trap 'rm -f "$BLINK_ANDROID_KEYSTORE_PATH"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$BLINK_ANDROID_KEYSTORE_PATH"
+          unset KEYSTORE_BASE64
+          flutter build apk --release --dart-define=BLINK_API_URL=https://api.techninxa.com
+          bash scripts/verify-release-apk.sh build/app/outputs/flutter-apk/app-release.apk "$EXPECTED_CERT"
+      - name: Package immutable release files
+        id: package
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^version: //p' pubspec.yaml)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+\+[0-9]+$ ]]
+          tag="android-v${version/+/-}"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          mkdir -p release
+          cp build/app/outputs/flutter-apk/app-release.apk release/blink-android.apk
+          (cd release && sha256sum blink-android.apk > blink-android.apk.sha256)
+          python3 - "$version" "$GITHUB_SHA" <<'PY'
+          import hashlib, json, pathlib, sys
+          apk = pathlib.Path('release/blink-android.apk')
+          version, build = sys.argv[1].split('+')
+          metadata = {'version': version, 'build': int(build), 'commit': sys.argv[2],
+                      'sha256': hashlib.file_digest(apk.open('rb'), 'sha256').hexdigest(),
+                      'size': apk.stat().st_size, 'package': 'com.techinxa.blink_android'}
+          pathlib.Path('release/blink-android.json').write_text(json.dumps(metadata, indent=2) + '\n')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: blink-android-signed
+          path: blink_android/release/
+          if-no-files-found: error
+          retention-days: 14
+  draft:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: blink-android-signed
+          path: release
+      - name: Create draft for device testing and publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.build.outputs.tag }}
+        run: |
+          set -euo pipefail
+          (cd release && sha256sum -c blink-android.apk.sha256)
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft \
+            --title "Blink Android $TAG" \
+            --notes "Signed universal Android APK. Static analysis, unit tests, release build and signature verification passed. Install and smoke-test on physical Android devices before publishing this draft. Keep the same release key for all future updates." \
+            release/blink-android.apk release/blink-android.apk.sha256 release/blink-android.json

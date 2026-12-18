@@ -50,6 +50,19 @@ jobs:
             printf '%s\n' '{"project_info":{"project_number":"123456789012","project_id":"blink-ci-fixture","storage_bucket":"blink-ci-fixture.appspot.com"},"client":[{"client_info":{"mobilesdk_app_id":"1:123456789012:android:0123456789abcdef","android_client_info":{"package_name":"com.techinxa.blink_android"}},"api_key":[{"current_key":"CI_ONLY_NOT_A_REAL_API_KEY"}]}],"configuration_version":"1"}' > "$config"
           fi
           bash ./gradlew :app:processDebugGoogleServices --no-daemon
+      - name: Verify release build with ephemeral CI key (never distributed)
+        shell: bash
+        run: |
+          set -euo pipefail
+          export BLINK_ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/blink-ci-only.p12"
+          export BLINK_ANDROID_STORE_PASSWORD=ci-only-ephemeral-123
+          export BLINK_ANDROID_KEY_PASSWORD="$BLINK_ANDROID_STORE_PASSWORD"
+          export BLINK_ANDROID_KEY_ALIAS=ci-only
+          trap 'rm -f "$BLINK_ANDROID_KEYSTORE_PATH"' EXIT
+          keytool -genkeypair -storetype PKCS12 -keystore "$BLINK_ANDROID_KEYSTORE_PATH" -alias "$BLINK_ANDROID_KEY_ALIAS" -storepass:env BLINK_ANDROID_STORE_PASSWORD -keypass:env BLINK_ANDROID_KEY_PASSWORD -keyalg RSA -keysize 2048 -validity 7 -dname "CN=Blink CI only"
+          cert=$(keytool -exportcert -keystore "$BLINK_ANDROID_KEYSTORE_PATH" -alias "$BLINK_ANDROID_KEY_ALIAS" -storepass:env BLINK_ANDROID_STORE_PASSWORD | sha256sum | cut -d' ' -f1)
+          flutter build apk --release --dart-define=BLINK_API_URL=https://api.techninxa.com
+          bash scripts/verify-release-apk.sh build/app/outputs/flutter-apk/app-release.apk "$cert"
       - uses: actions/upload-artifact@v4
         with:
           name: blink-android-debug
