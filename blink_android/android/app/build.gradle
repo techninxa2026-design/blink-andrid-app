@@ -23,6 +23,14 @@ if (firebaseConfig.isFile()) {
     logger.lifecycle('Blink Firebase: google-services.json not configured; Firebase is disabled at runtime.')
 }
 
+// Signing material comes only from the developer/CI environment. Never use
+// the debug key to produce a release APK or commit the release keystore.
+def releaseKey = System.getenv('BLINK_ANDROID_KEYSTORE_PATH')
+def releaseStorePassword = System.getenv('BLINK_ANDROID_STORE_PASSWORD')
+def releaseKeyPassword = System.getenv('BLINK_ANDROID_KEY_PASSWORD')
+def releaseKeyAlias = System.getenv('BLINK_ANDROID_KEY_ALIAS')
+def releaseSigningReady = [releaseKey, releaseStorePassword, releaseKeyPassword, releaseKeyAlias].every { it != null && !it.isEmpty() } && file(releaseKey).isFile()
+
 android {
     namespace = 'com.techinxa.blink_android'
     compileSdk = Math.max(36, flutter.compileSdkVersion)
@@ -41,11 +49,29 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (releaseSigningReady) {
+            release {
+                storeFile = file(releaseKey)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
     buildTypes {
         release {
-            // Preserve existing signing behavior. Production signing is separate.
-            signingConfig = signingConfigs.debug
+            if (releaseSigningReady) signingConfig = signingConfigs.release
         }
+    }
+}
+
+// Debug builds may run without release credentials. Release tasks must not.
+gradle.taskGraph.whenReady { graph ->
+    if (!releaseSigningReady && graph.allTasks.any {
+        it.project == project && it.name in ['assembleRelease', 'packageRelease', 'bundleRelease']
+    }) {
+        throw new GradleException('Blink release signing is required. See RELEASE_ANDROID.md; debug signing is not permitted for release APKs.')
     }
 }
 
