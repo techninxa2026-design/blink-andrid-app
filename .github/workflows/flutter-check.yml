@@ -32,7 +32,7 @@ jobs:
           java -version
           flutter --version
       - name: Dependencies
-        run: flutter pub get
+        run: flutter pub get --enforce-lockfile
       - name: Static analysis
         run: flutter analyze --no-fatal-infos
       - name: Unit tests
