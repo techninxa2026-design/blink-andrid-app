@@ -10,9 +10,10 @@ expected=$(printf '%s' "$expected" | tr -d ':[:space:]' | tr '[:upper:]' '[:lowe
 [[ "$expected" =~ ^[0-9a-f]{64}$ ]]
 details=$("$tool" verify --verbose --print-certs "$apk")
 printf '%s\n' "$details"
-actual=$(printf '%s\n' "$details" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
-[[ "$actual" == "$expected" ]] || { echo 'Unexpected APK signing certificate' >&2; exit 1; }
-[[ $(grep -c '^Signer #[0-9][0-9]* certificate SHA-256 digest:' <<< "$details") == 1 ]]
+# Older build-tools report "Signer #1"; newer versions prefix the signature scheme.
+# Require exactly one signer and every reported certificate to match our pinned digest.
+actual=$(printf '%s\n' "$details" | awk '/^(Signer #[0-9]+|V[0-9]+(\.[0-9]+)? Signer( #[0-9]+)?:?) certificate SHA-256 digest: / { print $NF }' | tr '[:upper:]' '[:lower:]' | sort -u)
+[[ "$actual" == "$expected" ]] && grep -qx 'Number of signers: 1' <<< "$details" || { echo 'Unexpected APK signing certificate or signer count' >&2; exit 1; }
 badging=$("$(dirname "$tool")/aapt" dump badging "$apk")
 grep -q "^package: name='com.techinxa.blink_android'" <<< "$badging"
 grep -q "^application-label:'Blink'" <<< "$badging"
